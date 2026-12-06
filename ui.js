@@ -1,0 +1,505 @@
+// Shared UI: Theme, Navbar (Contact replaces Admin; Cart & Notifications after Google Sign-In),
+// Page Transition Loader with Logo, 3D Scroll Reveals, Red Notification Pulse (stops when seen)
+window.BlakeUI = (function () {
+  let pendingAdd = null;
+
+  function initTheme() {
+    const saved = localStorage.getItem("blake_theme") || "dark";
+    document.documentElement.classList.toggle("dark", saved === "dark");
+    ensurePageLoader();
+    initPageTransitions();
+  }
+
+  function ensurePageLoader() {
+    if (document.getElementById("page-loader")) return;
+    const loader = document.createElement("div");
+    loader.id = "page-loader";
+    loader.className = "active";
+    loader.innerHTML = `
+      <div class="loader-emblem-wrap">
+        <img src="Logo.webp" alt="Blake Global" class="loader-logo" />
+      </div>
+      <div class="loader-tagline">Blake Global • UK Nutraceuticals</div>
+      <div class="loader-bar"></div>
+    `;
+    document.body.appendChild(loader);
+
+    const dismissLoader = () => {
+      loader.classList.remove("active");
+      document.body.classList.add("page-ready");
+    };
+
+    setTimeout(dismissLoader, 380);
+  }
+
+  function navigateWithLoader(href) {
+    const loader = document.getElementById("page-loader");
+    if (loader) loader.classList.add("active");
+    setTimeout(() => {
+      location.href = href;
+    }, 260);
+  }
+
+  function initPageTransitions() {
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a");
+      if (!a) return;
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("#") || href.startsWith("http") || href.startsWith("mailto:") || a.target === "_blank") {
+        return;
+      }
+      if (href.includes(".html")) {
+        const samePage = href.split("#")[0] === location.pathname.split("/").pop();
+        if (samePage && href.includes("#")) return;
+        e.preventDefault();
+        navigateWithLoader(href);
+      }
+    });
+  }
+
+  function toggleTheme() {
+    const isDark = document.documentElement.classList.toggle("dark");
+    localStorage.setItem("blake_theme", isDark ? "dark" : "light");
+    const btn = document.getElementById("theme-toggle-btn");
+    if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+  }
+
+  function showToast(text, type) {
+    let stack = document.getElementById("toast-stack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.id = "toast-stack";
+      stack.className = "toast-stack";
+      document.body.appendChild(stack);
+    }
+    const item = document.createElement("div");
+    item.className = "toast-item " + (type || "");
+    item.textContent = text;
+    stack.appendChild(item);
+    setTimeout(() => item.remove(), 4000);
+  }
+
+  function renderHeaderFooter() {
+    const user = window.BlakeStore.getUser();
+    const cart = window.BlakeStore.getCart();
+    const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
+    const notifs = window.BlakeStore.getUserNotifications();
+    const unread = notifs.filter((n) => !n.isRead).length;
+    const isDark = document.documentElement.classList.contains("dark");
+    const cfg = window.BLAKE_CONFIG || {};
+
+    const headerEl = document.getElementById("site-header");
+    if (headerEl) {
+      headerEl.className = "site-header";
+      headerEl.innerHTML = `
+        <div class="container nav-inner">
+          <a href="index.html" class="brand-link">
+            <img src="Logo.webp" alt="Blake Global (PVT) LTD" class="brand-logo" />
+            <span class="pill pill-emerald hide-xs">UK Certified</span>
+          </a>
+
+          <nav class="nav-links" aria-label="Main navigation">
+            <a href="index.html#home"><span class="nav-icon-3d">🏠</span> Home</a>
+            <a href="index.html#products"><span class="nav-icon-3d">💊</span> Products</a>
+            <a href="index.html#why"><span class="nav-icon-3d">🛡️</span> Why Us</a>
+            <a href="index.html#about"><span class="nav-icon-3d">🌍</span> About</a>
+            <a href="support.html"><span class="nav-icon-3d">🎫</span> Support</a>
+            <a href="index.html#contact"><span class="nav-icon-3d">📞</span> Contact</a>
+          </nav>
+
+          <div class="nav-actions">
+            <button type="button" id="theme-toggle-btn" class="icon-btn" title="Dark / Light Mode">${isDark ? "☀️" : "🌙"}</button>
+            ${
+              user
+                ? `
+                  <div style="position:relative">
+                    <button type="button" id="notif-btn" class="icon-btn ${unread > 0 ? "notif-btn-unread" : ""}" title="Notifications">
+                      🔔
+                      ${unread > 0 ? `<span class="badge-dot rose pulsing">${unread}</span>` : ""}
+                    </button>
+                    <div id="notif-dropdown" class="glass-panel hidden" style="position:absolute;right:0;top:48px;width:min(320px,88vw);border-radius:1rem;padding:1rem;z-index:60">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+                        <strong style="font-size:0.85rem">Notifications</strong>
+                        ${unread > 0 ? `<button type="button" id="mark-all-read" style="background:none;border:none;color:#3b82f6;font-size:0.75rem;cursor:pointer;font-weight:700">Mark all read</button>` : `<span style="font-size:0.7rem;color:var(--text-muted)">All caught up</span>`}
+                      </div>
+                      <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:0.5rem">
+                        ${
+                          notifs.length === 0
+                            ? `<p style="font-size:0.75rem;color:var(--text-muted);text-align:center;padding:1rem 0">No notifications yet.</p>`
+                            : notifs
+                                .map(
+                                  (n) => `
+                          <a href="${n.link || "dashboard.html"}" class="notif-row" data-id="${n.id}" style="display:block;padding:0.6rem;border-radius:0.7rem;border:1px solid ${n.isRead ? "transparent" : "rgba(244,63,94,0.4)"};background:${n.isRead ? "rgba(100,116,139,0.08)" : "rgba(244,63,94,0.1)"}">
+                            <div style="font-size:0.76rem;font-weight:700">${n.title}</div>
+                            <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">${n.message}</div>
+                          </a>`
+                                )
+                                .join("")
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" id="cart-open-btn" class="btn btn-outline" style="padding:0.45rem 0.7rem">
+                    🛒 <span class="badge-dot" style="position:static">${cartCount}</span>
+                  </button>
+
+                  <a href="dashboard.html" class="btn btn-primary hide-xs" style="padding:0.5rem 0.85rem;font-size:0.78rem">Dashboard</a>
+                  <button type="button" id="signout-btn" class="btn btn-outline hide-xs" style="padding:0.5rem 0.7rem;font-size:0.75rem" title="${user.email}">Sign Out</button>
+                `
+                : `
+                  <button type="button" id="open-signin-btn" class="btn btn-primary" style="padding:0.55rem 0.9rem;font-size:0.8rem">
+                    Google Sign In
+                  </button>
+                `
+            }
+            <button type="button" id="mobile-menu-btn" class="icon-btn mobile-menu-btn" aria-label="Open menu">☰</button>
+          </div>
+        </div>
+
+        <!-- Mobile Slide Drawer -->
+        <div id="mobile-nav-drawer" class="mobile-nav-drawer">
+          <div class="mobile-nav-list">
+            <a href="index.html#home"><span class="nav-icon-3d">🏠</span> Home</a>
+            <a href="index.html#products"><span class="nav-icon-3d">💊</span> VitaBlake Products</a>
+            <a href="index.html#why"><span class="nav-icon-3d">🛡️</span> Why Blake Global</a>
+            <a href="index.html#about"><span class="nav-icon-3d">🌍</span> About &amp; Mission</a>
+            <a href="support.html"><span class="nav-icon-3d">🎫</span> Support Tickets</a>
+            <a href="index.html#contact"><span class="nav-icon-3d">📞</span> Contact (070 607 4840)</a>
+            ${
+              user
+                ? `<a href="dashboard.html" style="color:#3b82f6"><span class="nav-icon-3d">📦</span> My Dashboard &amp; Track Package</a>
+                   <button type="button" id="mobile-signout-btn" style="color:#f43f5e">🚪 Sign Out (${user.email})</button>`
+                : ``
+            }
+          </div>
+        </div>
+      `;
+
+      document.getElementById("theme-toggle-btn")?.addEventListener("click", toggleTheme);
+      document.getElementById("open-signin-btn")?.addEventListener("click", () => openSignInModal());
+      const doSignOut = async () => {
+        const sb = window.BlakeStore.getSupabaseClient();
+        if (sb) await sb.auth.signOut().catch(() => {});
+        window.BlakeStore.signOutGoogle();
+        showToast("Signed out of Google account.", "info");
+        renderHeaderFooter();
+        window.dispatchEvent(new CustomEvent("blake:auth-changed"));
+      };
+      document.getElementById("signout-btn")?.addEventListener("click", doSignOut);
+      document.getElementById("mobile-signout-btn")?.addEventListener("click", doSignOut);
+
+      const mobileBtn = document.getElementById("mobile-menu-btn");
+      const mobileDrawer = document.getElementById("mobile-nav-drawer");
+      mobileBtn?.addEventListener("click", () => {
+        const open = mobileDrawer?.classList.toggle("open");
+        mobileBtn.textContent = open ? "✕" : "☰";
+      });
+      mobileDrawer?.querySelectorAll("a").forEach((lnk) => {
+        lnk.addEventListener("click", () => {
+          mobileDrawer.classList.remove("open");
+          if (mobileBtn) mobileBtn.textContent = "☰";
+        });
+      });
+
+      document.getElementById("cart-open-btn")?.addEventListener("click", openCartDrawer);
+      document.getElementById("notif-btn")?.addEventListener("click", () => {
+        const dd = document.getElementById("notif-dropdown");
+        if (!dd) return;
+        const opening = dd.classList.contains("hidden");
+        dd.classList.toggle("hidden");
+        if (opening && unread > 0) {
+          // Stop pulsing animation once user opens & sees notifications
+          window.BlakeStore.markNotificationsReadAsync();
+          const btn = document.getElementById("notif-btn");
+          btn?.classList.remove("notif-btn-unread");
+          const dot = btn?.querySelector(".badge-dot");
+          if (dot) dot.remove();
+        }
+      });
+      document.getElementById("mark-all-read")?.addEventListener("click", () => {
+        window.BlakeStore.markNotificationsReadAsync();
+        renderHeaderFooter();
+      });
+    }
+
+    const footerEl = document.getElementById("site-footer");
+    if (footerEl) {
+      footerEl.className = "site-footer";
+      footerEl.innerHTML = `
+        <div class="container">
+          <div class="grid-3">
+            <div>
+              <img src="Logo.webp" alt="Blake Global" class="brand-logo" />
+              <p style="font-size:0.83rem;color:var(--text-muted);margin-top:0.75rem;line-height:1.6">
+                Blake Global (PVT) LTD — Official Sri Lankan branch of Blake Global Holdings Ltd (UK), delivering MHRA &amp; GMP certified supplements islandwide.
+              </p>
+            </div>
+            <div>
+              <h4 style="margin:0 0 0.75rem">Quick Links</h4>
+              <div style="display:flex;flex-direction:column;gap:0.45rem;font-size:0.84rem;color:var(--text-muted)">
+                <a href="index.html#products">VitaBlake Products</a>
+                <a href="dashboard.html">Track Package &amp; Dashboard</a>
+                <a href="support.html">Open Support Ticket</a>
+                <a href="index.html#contact">Contact Us</a>
+                <a href="admin.html" class="btn btn-outline" style="margin-top:0.35rem;padding:0.4rem 0.75rem;font-size:0.76rem;align-self:flex-start">🔐 Admin Panel Login</a>
+              </div>
+            </div>
+            <div>
+              <h4 style="margin:0 0 0.75rem">Support &amp; Legal</h4>
+              <div style="display:flex;flex-direction:column;gap:0.45rem;font-size:0.84rem;color:var(--text-muted)">
+                <a href="${cfg.WHATSAPP_LINK || "https://wa.me/94706074840"}" target="_blank">WhatsApp: ${cfg.WHATSAPP_DISPLAY || "070 607 4840"}</a>
+                <a href="mailto:${cfg.SUPPORT_EMAIL || "sales@blakegloballtd.com"}">${cfg.SUPPORT_EMAIL || "sales@blakegloballtd.com"}</a>
+                <a href="terms.html">Terms of Service</a>
+                <a href="refund-policy.html">Refund &amp; Returns Policy</a>
+                <a href="privacy-policy.html">Privacy Policy</a>
+              </div>
+            </div>
+          </div>
+          <div style="border-top:1px solid var(--border);margin-top:2rem;padding-top:1rem;font-size:0.76rem;color:var(--text-muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.5rem">
+            <span>© 2026 Blake Global (PVT) LTD. All rights reserved.</span>
+            <span>UK Free Sales Certified • EU Standard Production</span>
+          </div>
+        </div>
+      `;
+    }
+
+    ensureModalsAndDrawer();
+    ensureScrollTopButton();
+  }
+
+  function ensureScrollTopButton() {
+    if (document.getElementById("scroll-top-btn")) return;
+    const btn = document.createElement("button");
+    btn.id = "scroll-top-btn";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Scroll to top");
+    btn.innerHTML = "↑";
+    document.body.appendChild(btn);
+    btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    window.addEventListener(
+      "scroll",
+      () => {
+        btn.classList.toggle("visible", window.scrollY > 360);
+      },
+      { passive: true }
+    );
+  }
+
+  function ensureModalsAndDrawer() {
+    if (!document.getElementById("google-signin-modal")) {
+      const sb = window.BlakeStore.getSupabaseClient();
+      const modal = document.createElement("div");
+      modal.id = "google-signin-modal";
+      modal.className = "modal-backdrop";
+      modal.innerHTML = `
+        <div class="modal-card glass-panel" style="text-align:center">
+          <button type="button" id="close-signin-modal" style="position:absolute;top:14px;right:14px;background:none;border:none;color:var(--text);font-size:1.2rem;cursor:pointer">✕</button>
+          <img src="Logo.webp" alt="Blake Global" style="height:40px;width:auto;margin:0 auto 0.75rem;display:block" />
+          <h3 style="margin:0 0 0.35rem;font-size:1.25rem;font-weight:900">Sign in with Google</h3>
+          <p style="margin:0 0 1.25rem;font-size:0.8rem;color:var(--text-muted)">Google Sign-In is required before adding items to cart, tracking orders &amp; opening tickets.</p>
+          <button type="button" id="sb-google-btn" class="btn" style="width:100%;padding:0.9rem 1.2rem;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;box-shadow:0 8px 20px rgba(0,0,0,0.12);font-size:0.92rem">
+            <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.54-5.17 3.54-8.97z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96h-3.98v3.14C3.535 21.3 7.575 24 12.255 24z"/><path fill="#FBBC05" d="M5.535 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62h-3.98C.725 8.27.255 10.09.255 12s.47 3.73 1.3 5.38l3.98-3.14z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0 7.575 0 3.535 2.7 1.555 6.62l3.98 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
+            Continue with Google
+          </button>
+          <p style="margin:0.85rem 0 0;font-size:0.72rem;color:var(--text-muted)">
+            Secured by Google OAuth 2.0 • Blake Global (PVT) LTD
+          </p>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.classList.remove("open");
+      });
+      document.getElementById("close-signin-modal").addEventListener("click", () => modal.classList.remove("open"));
+
+      document.getElementById("sb-google-btn")?.addEventListener("click", async () => {
+        const ok = await window.BlakeStore.signInWithSupabaseGoogle();
+        if (!ok) {
+          showToast("Add SUPABASE_URL & SUPABASE_ANON_KEY in config.js for live Google Sign-In.", "info");
+        }
+      });
+    }
+
+    if (!document.getElementById("cart-drawer")) {
+      const drawer = document.createElement("div");
+      drawer.id = "cart-drawer";
+      drawer.className = "drawer-backdrop";
+      drawer.innerHTML = `
+        <div class="drawer-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;border-bottom:1px solid var(--border)">
+            <strong style="font-size:1.05rem">🛒 Your Wellness Cart</strong>
+            <button type="button" id="close-cart-drawer" style="background:none;border:none;color:var(--text);font-size:1.2rem;cursor:pointer">✕</button>
+          </div>
+          <div id="cart-items-container" style="flex:1;overflow-y:auto;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:0.75rem"></div>
+          <div id="cart-footer-container" style="padding:1rem 1.25rem;border-top:1px solid var(--border)"></div>
+        </div>
+      `;
+      document.body.appendChild(drawer);
+      drawer.addEventListener("click", (e) => {
+        if (e.target === drawer) drawer.classList.remove("open");
+      });
+      document.getElementById("close-cart-drawer").addEventListener("click", () => drawer.classList.remove("open"));
+    }
+  }
+
+  function completeSignIn(email, name) {
+    const user = window.BlakeStore.signInGoogle(email, name);
+    document.getElementById("google-signin-modal")?.classList.remove("open");
+    showToast("Signed in as " + user.email);
+    if (pendingAdd) {
+      window.BlakeStore.addToCart(pendingAdd.product, pendingAdd.qty);
+      showToast(pendingAdd.product.name + " added to cart!");
+      pendingAdd = null;
+      openCartDrawer();
+    }
+    renderHeaderFooter();
+    window.dispatchEvent(new CustomEvent("blake:auth-changed"));
+  }
+
+  function openSignInModal(pending) {
+    if (pending) pendingAdd = pending;
+    document.getElementById("google-signin-modal")?.classList.add("open");
+  }
+
+  function openCartDrawer() {
+    renderCartDrawer();
+    document.getElementById("cart-drawer")?.classList.add("open");
+  }
+
+  function renderCartDrawer() {
+    const body = document.getElementById("cart-items-container");
+    const foot = document.getElementById("cart-footer-container");
+    if (!body || !foot) return;
+    const cart = window.BlakeStore.getCart();
+    if (!cart.length) {
+      body.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:3rem 0;font-size:0.85rem">Your cart is empty.</p>`;
+      foot.innerHTML = "";
+      return;
+    }
+
+    body.innerHTML = cart
+      .map(
+        (item) => `
+      <div class="glass-panel" style="border-radius:1rem;padding:0.75rem;display:flex;gap:0.75rem;align-items:center">
+        <img src="${item.imageUrl}" alt="${item.name}" style="width:60px;height:60px;object-fit:contain;background:#fff;border-radius:0.65rem;padding:4px" />
+        <div style="flex:1;min-width:0">
+          <div style="font-size:0.7rem;color:#3b82f6;font-weight:700">${item.category}</div>
+          <div style="font-size:0.85rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.name}</div>
+          <div style="font-size:0.8rem;color:#10b981;font-weight:700">${window.BLAKE_DATA.formatLKR(item.unitPrice)}</div>
+          <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.35rem">
+            <button type="button" class="btn btn-outline cart-qty-btn" data-id="${item.productId}" data-q="${item.quantity - 1}" style="padding:0.15rem 0.5rem;font-size:0.8rem">-</button>
+            <strong style="font-size:0.8rem">${item.quantity}</strong>
+            <button type="button" class="btn btn-outline cart-qty-btn" data-id="${item.productId}" data-q="${item.quantity + 1}" style="padding:0.15rem 0.5rem;font-size:0.8rem">+</button>
+            <button type="button" class="btn btn-outline cart-qty-btn" data-id="${item.productId}" data-q="0" style="padding:0.15rem 0.5rem;font-size:0.7rem;margin-left:auto;color:#f43f5e">Remove</button>
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    const subtotal = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+    foot.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem">
+        <span style="font-size:0.85rem;color:var(--text-muted)">Subtotal</span>
+        <strong style="font-size:1.15rem;color:#10b981">${window.BLAKE_DATA.formatLKR(subtotal)}</strong>
+      </div>
+      <a href="checkout.html" class="btn btn-emerald" style="width:100%;padding:0.85rem">Proceed to Checkout →</a>
+    `;
+
+    body.querySelectorAll(".cart-qty-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window.BlakeStore.updateCartQty(btn.dataset.id, Number(btn.dataset.q));
+        renderCartDrawer();
+        renderHeaderFooter();
+      });
+    });
+  }
+
+  function handleAddToCart(product, qty) {
+    if (!product || product.stockQuantity <= 0) {
+      showToast("Out of Stock: This medicine is currently unavailable.", "error");
+      return false;
+    }
+    const user = window.BlakeStore.getUser();
+    if (!user) {
+      showToast("Please sign in with Google first to add items & order.", "info");
+      openSignInModal({ product, qty: qty || 1 });
+      return false;
+    }
+    const res = window.BlakeStore.addToCart(product, qty || 1);
+    if (res?.error) {
+      showToast(res.error, "error");
+      return false;
+    }
+    showToast(product.name + " added to cart!");
+    renderHeaderFooter();
+    openCartDrawer();
+    return true;
+  }
+
+  function attach3DTilt(selector) {
+    document.querySelectorAll(selector).forEach((card) => {
+      card.addEventListener("mousemove", (e) => {
+        const rect = card.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        card.style.transform = `rotateX(${(0.5 - py) * 10}deg) rotateY(${(px - 0.5) * 12}deg)`;
+      });
+      card.addEventListener("mouseleave", () => {
+        card.style.transform = "rotateX(0deg) rotateY(0deg)";
+      });
+    });
+  }
+
+  function observe3DReveals() {
+    const els = document.querySelectorAll(".reveal-3d, .product-card");
+    if (!("IntersectionObserver" in window)) {
+      els.forEach((el) => el.classList.add("in-view"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.remove("reveal-pending");
+            entry.target.classList.add("in-view");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.04 }
+    );
+    els.forEach((el, i) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.95) {
+        el.classList.add("reveal-pending");
+        el.style.transitionDelay = Math.min(i * 0.04, 0.24) + "s";
+        io.observe(el);
+      } else {
+        el.classList.remove("reveal-pending");
+        el.classList.add("in-view");
+      }
+    });
+    // Safety fallback so nothing ever stays hidden
+    setTimeout(() => {
+      els.forEach((el) => {
+        el.classList.remove("reveal-pending");
+        el.classList.add("in-view");
+      });
+    }, 1500);
+  }
+
+  return {
+    initTheme,
+    navigateWithLoader,
+    showToast,
+    renderHeaderFooter,
+    openSignInModal,
+    openCartDrawer,
+    handleAddToCart,
+    attach3DTilt,
+    observe3DReveals
+  };
+})();
