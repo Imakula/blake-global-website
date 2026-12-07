@@ -382,6 +382,97 @@ grant update (is_read) on public.notifications to authenticated;
 -- database while rows are locked; client-supplied prices are never trusted.
 -- payment_slip_url stores a private bucket object path, not a public URL.
 -- ---------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
+-- Admin-only order transitions. Rejection restores stock exactly once.
+-- ---------------------------------------------------------------------------
+create or replace function public.admin_update_order(
+  p_order_id uuid,
+  p_status text,
+  p_rejection_reason text,
+  p_courier_name text,
+  p_courier_tracking_id text
+)
+returns table (order_id uuid, order_number text, status text)
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_order public.orders%rowtype;
+  v_changed boolean;
+begin
+  if not public.is_blake_admin() then
+    raise exception 'Admin access required';
+  end if;
+  if p_status not in ('approved','dispatched','delivered','rejected') then
+    raise exception 'Invalid order status';
+  end if;
+
+  select * into v_order
+  from public.orders
+  where id = p_order_id
+  for update;
+  if not found then
+    raise exception 'Order not found';
+  end if;
+
+  if p_status = 'rejected' and v_order.status <> 'pending_review' then
+    raise exception 'Only pending orders can be rejected';
+  end if;
+  if p_status = 'approved' and v_order.status not in ('pending_review','approved') then
+    raise exception 'Only pending orders can be approved';
+  end if;
+  if p_status = 'dispatched' and v_order.status not in ('approved','dispatched') then
+    raise exception 'Approve the order before dispatch';
+  end if;
+  if p_status = 'delivered' and v_order.status not in ('dispatched','delivered') then
+    raise exception 'Dispatch the order before marking delivered';
+  end if;
+
+  v_changed := (v_order.status is distinct from p_status)
+    or (v_order.courier_tracking_id is distinct from nullif(trim(coalesce(p_courier_tracking_id,'')), ''));
+
+  if p_status = 'rejected' and v_order.status <> 'rejected' then
+    update public.products p
+    set stock_quantity = p.stock_quantity + oi.quantity,
+        updated_at = now()
+    from public.order_items oi
+    where oi.order_id = v_order.id and p.id = oi.product_id;
+  end if;
+
+  update public.orders
+  set status = p_status,
+      rejection_reason = case when p_status = 'rejected' then nullif(trim(coalesce(p_rejection_reason,'')), '') else rejection_reason end,
+      courier_name = coalesce(nullif(trim(coalesce(p_courier_name,'')), ''), courier_name),
+      courier_tracking_id = coalesce(nullif(trim(coalesce(p_courier_tracking_id,'')), ''), courier_tracking_id),
+      approved_at = case when p_status = 'approved' then coalesce(approved_at, now()) else approved_at end,
+      updated_at = now()
+  where id = v_order.id;
+
+  if v_changed or p_status = 'rejected' then
+    insert into public.notifications (user_id,user_email,title,message,type,link)
+    values (
+      v_order.user_id,v_order.user_email,
+      case when p_status = 'rejected' then 'Order ' || v_order.order_number || ' rejected'
+           else 'Order ' || v_order.order_number || ' updated' end,
+      case when p_status = 'rejected' then coalesce(nullif(trim(coalesce(p_rejection_reason,'')), ''),'Order verification failed.')
+           else case when coalesce(nullif(trim(coalesce(p_courier_tracking_id,'')), ''),v_order.courier_tracking_id) is not null
+             then 'Your order is ' || p_status || '. Courier: ' ||
+               coalesce(nullif(trim(coalesce(p_courier_name,'')), ''),v_order.courier_name,'Courier') ||
+               ' • Tracking ID: ' || coalesce(nullif(trim(coalesce(p_courier_tracking_id,'')), ''),v_order.courier_tracking_id)
+             else 'Your order is now ' || p_status || '.' end end,
+      case when p_status = 'rejected' then 'order_rejected' else 'order_status' end,
+      'dashboard.html'
+    );
+  end if;
+
+  return query select v_order.id,v_order.order_number,p_status;
+end;
+$;
+
+revoke all on function public.admin_update_order(uuid,text,text,text,text) from public, anon;
+grant execute on function public.admin_update_order(uuid,text,text,text,text) to authenticated;
+
 create or replace function public.place_order(
   p_customer_name text,
   p_phone text,
