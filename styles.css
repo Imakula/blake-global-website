@@ -1373,3 +1373,52 @@ table { min-width: 560px; }
   .glass-panel { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .product-card { transform: none !important; }
 }
+
+/* ===== Product detail page: explicit narrow-screen layout ===== */
+.product-page { overflow-x: clip; }
+.product-page #product-detail-root,
+.product-page #product-detail-root > *,
+.product-page #product-detail-root .grid-2,
+.product-page #product-detail-root .grid-3 { min-width: 0; max-width: 100%; }
+.product-detail-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.product-detail-image { min-width: 0; overflow: hidden; }
+.product-main-image { display: block; width: auto; max-width: 100%; height: auto; max-height: 360px; object-fit: contain; }
+.product-detail-info { min-width: 0; overflow-wrap: anywhere; }
+.product-detail-info h1 { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
+.product-spec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.product-spec-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.product-purchase-panel { min-width: 0; }
+.product-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.product-action-grid > * { min-width: 0; }
+.product-extra-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.product-extra-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.product-extra-grid .glass-panel { min-width: 0; overflow: hidden; }
+.product-extra-grid ul { padding-left: 1.1rem; overflow-wrap: anywhere; }
+.product-extra-grid li { overflow-wrap: anywhere; }
+.product-extra-grid .benefit-photo { max-width: min(100%, 260px); height: auto; }
+
+@media (max-width: 767px) {
+  .product-page { padding-top: 1rem !important; padding-bottom: 2rem !important; }
+  .product-detail-layout,
+  .product-extra-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 1rem !important; }
+  .product-detail-image { padding: 1rem !important; border-radius: 1.2rem !important; }
+  .product-main-image { width: auto !important; max-width: 100% !important; max-height: min(68vw, 300px) !important; }
+  .product-detail-info { gap: .8rem !important; }
+  .product-detail-info h1 { font-size: clamp(1.45rem, 6.2vw, 1.9rem) !important; }
+  .product-spec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .5rem !important; }
+  .product-spec-grid > * { padding: .65rem .55rem !important; font-size: .85rem; }
+  .product-purchase-panel { padding: .9rem !important; gap: .8rem !important; }
+  .product-action-grid { grid-template-columns: minmax(0, 1fr) !important; gap: .6rem !important; }
+  .product-action-grid .btn { width: 100%; }
+  .product-extra-grid .glass-panel { padding: 1rem !important; border-radius: 1.1rem !important; }
+  .product-extra-grid h2 { font-size: 1.08rem !important; }
+  .product-extra-grid .benefit-photo:hover,
+  .product-extra-grid .benefit-photo:focus-visible { transform: none; }
+  .product-page .section-divider { max-width: 100%; }
+}
+
+@media (max-width: 380px) {
+  .product-spec-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .product-spec-grid > * { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .product-detail-info > div:first-child .pill { font-size: .68rem; padding: .3rem .55rem; }
+}
