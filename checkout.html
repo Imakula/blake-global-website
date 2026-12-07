@@ -32,6 +32,17 @@
         const root = document.getElementById("checkout-root");
         const user = window.BlakeStore.getUser();
         const cart = window.BlakeStore.getCart();
+
+        if (user && window.BlakeStore.isAdminLoggedIn()) {
+          root.innerHTML = `
+            <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
+              <div style="font-size:2.4rem">🛡️</div>
+              <h2>Admin Accounts Cannot Place Orders</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem">Ordering is not available while signed in with an administrator account. Please use a customer account to place an order.</p>
+              <a href="index.html#products" class="btn btn-outline" style="margin-top:0.75rem">Back to Store</a>
+            </div>`;
+          return;
+        }
         const settings = window.BlakeStore.getSettings();
         const selectedBank = (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === settings.bankName)
           || (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === "Commercial Bank of Ceylon PLC");
