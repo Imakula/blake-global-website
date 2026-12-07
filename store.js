@@ -880,13 +880,18 @@ window.BlakeStore = (function () {
   }
 
   async function saveSettingsAsync(next) {
-    const saved = saveSettings(next);
     const sb = getSupabaseClient();
-    if (sb) {
-      try {
-        await sb.from("site_settings").upsert({ key: "store_config", value: saved });
-      } catch {}
-    }
+    if (!sb) throw new Error("Supabase connection is unavailable. Settings were not saved.");
+    const current = getSettings();
+    const saved = { ...current, ...next };
+    const { error } = await sb.from("site_settings").upsert(
+      { key: "store_config", value: saved },
+      { onConflict: "key" }
+    );
+    if (error) throw new Error("Could not save bank settings: " + error.message);
+    const db = getDb();
+    db.settings = saved;
+    saveDb(db);
     return saved;
   }
 
