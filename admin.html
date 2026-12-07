@@ -620,10 +620,28 @@
           body.querySelectorAll(".tkt-send").forEach((btn) => {
             btn.addEventListener("click", async () => {
               const id = btn.dataset.id;
-              const msg = body.querySelector(`.tkt-reply[data-id="${id}"]`).value;
-              await window.BlakeStore.replyTicketAsync(id, { senderRole: "admin", senderEmail: "admin@blakegloballtd.com", message: msg, status: "resolved" });
-              window.BlakeUI.showToast("Reply sent & user notified!");
-                    render();
+              const input = body.querySelector(`.tkt-reply[data-id="${id}"]`);
+              const msg = input?.value?.trim() || "";
+              if (!msg) {
+                window.BlakeUI.showToast("Please enter a reply first.", "error");
+                input?.focus();
+                return;
+              }
+              btn.disabled = true;
+              btn.textContent = "Sending...";
+              const result = await window.BlakeStore.replyTicketAsync(id, {
+                senderRole: "admin",
+                senderEmail: "admin@blakegloballtd.com",
+                message: msg
+              });
+              if (result?.error) {
+                btn.disabled = false;
+                btn.textContent = "Send Reply";
+                window.BlakeUI.showToast(result.error, "error");
+                return;
+              }
+              window.BlakeUI.showToast("Reply sent! Ticket moved to In Progress and customer notified.");
+              render();
             });
           });
         } else {
