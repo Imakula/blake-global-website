@@ -1383,3 +1383,34 @@ table { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .btn-export-orders { animation: none; }
 }
+
+
+/* Accessible close control for notification and alert dropdowns (desktop + mobile) */
+.notif-close-btn {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text);
+  font-size: 1.25rem;
+  line-height: 1;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.notif-close-btn:hover,
+.notif-close-btn:focus-visible {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: #f43f5e;
+  outline: none;
+}
+.notif-close-btn:active { transform: scale(0.92); }
+@media (max-width: 640px) {
+  .notif-close-btn { width: 36px; height: 36px; flex-basis: 36px; }
+}
