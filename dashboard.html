@@ -191,7 +191,7 @@
               </div>
               ${
                 notifs.length
-                  ? notifs.map((n) => `<div style="padding:0.85rem;border-radius:0.85rem;border:1px solid ${n.isRead ? "var(--border)" : "#3b82f6"};margin-bottom:0.5rem"><strong>${n.title}</strong><div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">${n.message}</div></div>`).join("")
+                  ? notifs.map((n) => `<a href="${n.link || "dashboard.html?tab=tickets"}" data-notif-id="${n.id}" style="display:block;text-decoration:none;color:inherit;padding:0.85rem;border-radius:0.85rem;border:1px solid ${n.isRead ? "var(--border)" : "#3b82f6"};margin-bottom:0.5rem;background:${n.isRead ? "transparent" : "rgba(59,130,246,0.07)"}"><strong>${n.title}</strong><div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">${n.message}</div><div style="font-size:0.68rem;color:var(--text-muted);margin-top:6px">${new Date(n.createdAt).toLocaleString()} · ${n.isRead ? "Read" : "Unread"} · Open</div></a>`).join("")
                   : `<p style="color:var(--text-muted);text-align:center">No notifications yet.</p>`
               }
             </div>`;
