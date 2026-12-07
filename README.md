@@ -15,3 +15,5 @@ Official UK-manufactured **VitaBlake** vitamins and nutraceutical supplements pl
 2. Enable **Google** under **Authentication → Providers** and add your GitHub Pages URL (e.g. `https://username.github.io/repo/`) to **Redirect URLs**.
 3. Open `config.js` and paste your `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
 4. Push to GitHub and enable **Settings → Pages → Deploy from branch (`main` / root)**.
+
+<!-- GitHub Pages deployment trigger test: 2026-12-08 -->
