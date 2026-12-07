@@ -1,0 +1,543 @@
+-- Blake Global (PVT) LTD — Production database foundation
+-- Version: 1.0
+-- IMPORTANT:
+--   1. This file is a replacement plan, not an automatic migration.
+--   2. Review it before running in Supabase SQL Editor.
+--   3. The existing schema.sql is intentionally left unchanged.
+--   4. Frontend RPC integration is a separate next step; do not enable live checkout
+--      until store.js has been updated to call place_order().
+
+begin;
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------------------
+-- Admin identity. Authorization is enforced by PostgreSQL RLS, never by UI.
+-- ---------------------------------------------------------------------------
+create or replace function public.is_blake_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select lower(coalesce(auth.jwt() ->> 'email', '')) in (
+    'admin.blakegloballtd@gmail.com',
+    'vihangaimakula167@gmail.com'
+  );
+$$;
+
+revoke all on function public.is_blake_admin() from public;
+grant execute on function public.is_blake_admin() to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Profiles
+-- ---------------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  full_name text,
+  avatar_url text,
+  phone text,
+  default_address text,
+  role text not null default 'customer' check (role in ('customer', 'admin')),
+  registered_at timestamptz not null default now(),
+  last_login_at timestamptz not null default now()
+);
+
+create or replace function public.handle_user_auth()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (
+    id, email, full_name, avatar_url, registered_at, last_login_at
+  )
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'full_name',
+             new.raw_user_meta_data ->> 'name',
+             split_part(coalesce(new.email, 'user'), '@', 1)),
+    new.raw_user_meta_data ->> 'avatar_url',
+    coalesce(new.created_at, now()),
+    coalesce(new.last_sign_in_at, now())
+  )
+  on conflict (id) do update set
+    email = excluded.email,
+    full_name = coalesce(excluded.full_name, public.profiles.full_name),
+    avatar_url = coalesce(excluded.avatar_url, public.profiles.avatar_url),
+    last_login_at = coalesce(excluded.last_login_at, public.profiles.last_login_at);
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert or update of last_sign_in_at on auth.users
+  for each row execute function public.handle_user_auth();
+
+-- ---------------------------------------------------------------------------
+-- Products. Internal cost is deliberately not exposed through the customer view.
+-- ---------------------------------------------------------------------------
+create table if not exists public.products (
+  id text primary key,
+  slug text not null unique,
+  sku text not null unique,
+  name text not null,
+  category text not null,
+  tagline text,
+  short_desc text not null default '',
+  full_desc text not null default '',
+  pack_size text not null default '',
+  supply_length text not null default '',
+  usage_directions text not null default '',
+  ingredients jsonb not null default '[]'::jsonb,
+  benefits jsonb not null default '[]'::jsonb,
+  warnings text,
+  allergens text,
+  certifications jsonb not null default '[]'::jsonb,
+  image_url text not null,
+  selling_price numeric(12,2) not null check (selling_price >= 0),
+  cost_price numeric(12,2) not null default 0 check (cost_price >= 0),
+  stock_incoming integer not null default 0 check (stock_incoming >= 0),
+  stock_quantity integer not null default 0 check (stock_quantity >= 0),
+  sort_order integer not null default 1,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+create or replace view public.store_products
+with (security_invoker = true)
+as
+select
+  id, slug, sku, name, category, tagline, short_desc, full_desc,
+  pack_size, supply_length, usage_directions, ingredients, benefits,
+  warnings, allergens, certifications, image_url, selling_price,
+  stock_quantity, sort_order, is_active, updated_at
+from public.products
+where is_active = true;
+
+-- ---------------------------------------------------------------------------
+-- Orders and immutable item-level cost/price snapshots
+-- ---------------------------------------------------------------------------
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  order_number text not null unique,
+  user_id uuid not null references public.profiles(id) on delete restrict,
+  user_email text not null,
+  customer_name text not null,
+  phone text not null,
+  shipping_address text not null,
+  city text not null,
+  notes text,
+  payment_method text not null check (payment_method in ('bank_transfer', 'cod')),
+  payment_slip_url text,
+  bank_reference text,
+  status text not null default 'pending_review'
+    check (status in ('pending_review', 'approved', 'dispatched', 'delivered', 'rejected')),
+  rejection_reason text,
+  courier_name text,
+  courier_tracking_id text,
+  total_amount numeric(12,2) not null check (total_amount >= 0),
+  total_cost numeric(12,2) not null default 0 check (total_cost >= 0),
+  total_profit numeric(12,2) not null default 0,
+  created_at timestamptz not null default now(),
+  approved_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  product_id text not null references public.products(id) on delete restrict,
+  product_name text not null,
+  sku text not null,
+  quantity integer not null check (quantity > 0),
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  unit_cost numeric(12,2) not null check (unit_cost >= 0),
+  line_total numeric(12,2) not null check (line_total >= 0),
+  line_profit numeric(12,2) not null
+);
+
+create index if not exists orders_user_created_idx
+  on public.orders (user_id, created_at desc);
+create index if not exists orders_status_created_idx
+  on public.orders (status, created_at desc);
+create index if not exists order_items_order_idx
+  on public.order_items (order_id);
+
+-- ---------------------------------------------------------------------------
+-- Support
+-- ---------------------------------------------------------------------------
+create table if not exists public.support_tickets (
+  id uuid primary key default gen_random_uuid(),
+  ticket_number text not null unique,
+  user_id uuid not null references public.profiles(id) on delete restrict,
+  user_email text not null,
+  subject text not null,
+  category text not null default 'technical',
+  order_number text,
+  priority text not null default 'medium' check (priority in ('low', 'medium', 'high')),
+  status text not null default 'open' check (status in ('open', 'in_progress', 'resolved', 'closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.ticket_messages (
+  id uuid primary key default gen_random_uuid(),
+  ticket_id uuid not null references public.support_tickets(id) on delete cascade,
+  sender_role text not null check (sender_role in ('user', 'admin')),
+  sender_email text not null,
+  message text not null check (length(trim(message)) > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists tickets_user_updated_idx
+  on public.support_tickets (user_id, updated_at desc);
+create index if not exists ticket_messages_ticket_created_idx
+  on public.ticket_messages (ticket_id, created_at);
+
+-- ---------------------------------------------------------------------------
+-- Notifications and public-safe settings
+-- ---------------------------------------------------------------------------
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  user_email text not null,
+  title text not null,
+  message text not null,
+  type text not null default 'system',
+  link text not null default 'dashboard.html',
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notifications_user_created_idx
+  on public.notifications (user_id, created_at desc);
+
+create table if not exists public.site_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- RLS
+-- ---------------------------------------------------------------------------
+alter table public.profiles enable row level security;
+alter table public.products enable row level security;
+alter table public.orders enable row level security;
+alter table public.order_items enable row level security;
+alter table public.support_tickets enable row level security;
+alter table public.ticket_messages enable row level security;
+alter table public.notifications enable row level security;
+alter table public.site_settings enable row level security;
+
+-- Remove the known unsafe/legacy policies if this script is reviewed against
+-- an existing installation. All statements are safe on a fresh project.
+drop policy if exists "Public can read active products" on public.products;
+drop policy if exists "Admin full access products" on public.products;
+drop policy if exists "Customers can deduct stock on order" on public.products;
+drop policy if exists "Users can view own profile" on public.profiles;
+drop policy if exists "Users can update own profile" on public.profiles;
+drop policy if exists "Admin full access profiles" on public.profiles;
+drop policy if exists "Users can view own orders" on public.orders;
+drop policy if exists "Users can create own orders" on public.orders;
+drop policy if exists "Admin full access orders" on public.orders;
+drop policy if exists "Users can view own order items" on public.order_items;
+drop policy if exists "Users can insert own order items" on public.order_items;
+drop policy if exists "Admin full access order items" on public.order_items;
+drop policy if exists "Users can view own tickets" on public.support_tickets;
+drop policy if exists "Users can create own tickets" on public.support_tickets;
+drop policy if exists "Admin full access tickets" on public.support_tickets;
+drop policy if exists "Users can view own ticket messages" on public.ticket_messages;
+drop policy if exists "Users can add ticket messages" on public.ticket_messages;
+drop policy if exists "Admin full access ticket messages" on public.ticket_messages;
+drop policy if exists "Users can view own notifications" on public.notifications;
+drop policy if exists "Users can update own notifications" on public.notifications;
+drop policy if exists "Users can insert notifications" on public.notifications;
+drop policy if exists "Admin full access notifications" on public.notifications;
+drop policy if exists "Public can read site settings" on public.site_settings;
+drop policy if exists "Admin full access settings" on public.site_settings;
+
+create policy "profiles_select_self_or_admin" on public.profiles
+  for select to authenticated
+  using (id = (select auth.uid()) or (select public.is_blake_admin()));
+create policy "profiles_update_self_or_admin" on public.profiles
+  for update to authenticated
+  using (id = (select auth.uid()) or (select public.is_blake_admin()))
+  with check (id = (select auth.uid()) or (select public.is_blake_admin()));
+
+create policy "products_admin_all" on public.products
+  for all to authenticated
+  using ((select public.is_blake_admin()))
+  with check ((select public.is_blake_admin()));
+
+create policy "orders_select_owner_or_admin" on public.orders
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_blake_admin()));
+
+create policy "order_items_select_owner_or_admin" on public.order_items
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.orders o
+      where o.id = order_items.order_id
+        and (o.user_id = (select auth.uid()) or (select public.is_blake_admin()))
+    )
+  );
+
+create policy "tickets_select_owner_or_admin" on public.support_tickets
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_blake_admin()));
+
+create policy "tickets_admin_update" on public.support_tickets
+  for update to authenticated
+  using ((select public.is_blake_admin()))
+  with check ((select public.is_blake_admin()));
+
+create policy "ticket_messages_select_owner_or_admin" on public.ticket_messages
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.support_tickets t
+      where t.id = ticket_messages.ticket_id
+        and (t.user_id = (select auth.uid()) or (select public.is_blake_admin()))
+    )
+  );
+
+create policy "notifications_select_owner_or_admin" on public.notifications
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_blake_admin()));
+create policy "notifications_update_owner_read_state" on public.notifications
+  for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create policy "settings_read_public" on public.site_settings
+  for select to anon, authenticated
+  using (key in ('store_config', 'public_store_info'));
+
+create policy "settings_admin_all" on public.site_settings
+  for all to authenticated
+  using ((select public.is_blake_admin()))
+  with check ((select public.is_blake_admin()));
+
+-- ---------------------------------------------------------------------------
+-- Explicit grants: customers cannot write orders/items, alter stock, or change
+-- their own role. Writes will be routed through checked database functions.
+-- ---------------------------------------------------------------------------
+revoke all on public.profiles, public.products, public.orders, public.order_items,
+  public.support_tickets, public.ticket_messages, public.notifications, public.site_settings
+  from anon, authenticated;
+
+grant select on public.store_products to anon, authenticated;
+grant select on public.site_settings to anon, authenticated;
+
+grant select on public.profiles, public.orders, public.order_items,
+  public.support_tickets, public.ticket_messages, public.notifications
+  to authenticated;
+
+-- Profile updates are limited to customer-editable columns. role/email/id cannot
+-- be changed by a browser client.
+grant update (full_name, avatar_url, phone, default_address)
+  on public.profiles to authenticated;
+
+-- Admin-only product/order/ticket/settings writes are still gated by RLS.
+grant insert, update, delete on public.products, public.site_settings
+  to authenticated;
+grant update on public.orders, public.support_tickets, public.ticket_messages
+  to authenticated;
+grant update (is_read) on public.notifications to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Atomic order placement. Prices, costs, totals and stock are read from the
+-- database while rows are locked; client-supplied prices are never trusted.
+-- payment_slip_url stores a private bucket object path, not a public URL.
+-- ---------------------------------------------------------------------------
+create or replace function public.place_order(
+  p_customer_name text,
+  p_phone text,
+  p_shipping_address text,
+  p_city text,
+  p_notes text,
+  p_payment_method text,
+  p_payment_slip_path text,
+  p_bank_reference text,
+  p_items jsonb
+)
+returns table (order_id uuid, order_number text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_order_id uuid := gen_random_uuid();
+  v_order_number text;
+  v_total numeric(12,2) := 0;
+  v_cost numeric(12,2) := 0;
+  v_item jsonb;
+  v_product public.products%rowtype;
+  v_qty integer;
+begin
+  if v_uid is null or v_email = '' then
+    raise exception 'Authentication required';
+  end if;
+  if p_payment_method not in ('bank_transfer', 'cod') then
+    raise exception 'Unsupported payment method';
+  end if;
+  if length(trim(coalesce(p_customer_name, ''))) not between 2 and 120
+     or length(trim(coalesce(p_phone, ''))) not between 7 and 30
+     or length(trim(coalesce(p_shipping_address, ''))) < 5
+     or length(trim(coalesce(p_city, ''))) < 2 then
+    raise exception 'Please provide valid customer and delivery details';
+  end if;
+  if jsonb_typeof(p_items) <> 'array'
+     or jsonb_array_length(p_items) = 0
+     or jsonb_array_length(p_items) > 30 then
+    raise exception 'Invalid order items';
+  end if;
+  if p_payment_method = 'bank_transfer' then
+    if coalesce(p_payment_slip_path, '') = ''
+       or split_part(p_payment_slip_path, '/', 1) <> v_uid::text then
+      raise exception 'A valid payment slip upload is required';
+    end if;
+  elsif coalesce(p_payment_slip_path, '') <> '' then
+    raise exception 'COD orders must not include a payment slip';
+  end if;
+
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    if coalesce(v_item ->> 'product_id', '') = '' then
+      raise exception 'Invalid product in cart';
+    end if;
+    v_qty := (v_item ->> 'quantity')::integer;
+    if v_qty < 1 or v_qty > 30 then
+      raise exception 'Invalid product quantity';
+    end if;
+
+    select * into v_product
+    from public.products
+    where id = v_item ->> 'product_id' and is_active = true
+    for update;
+
+    if not found then
+      raise exception 'A product is unavailable';
+    end if;
+    if v_product.stock_quantity < v_qty then
+      raise exception 'Insufficient stock for %', v_product.name;
+    end if;
+
+    v_total := v_total + (v_product.selling_price * v_qty);
+    v_cost := v_cost + (v_product.cost_price * v_qty);
+  end loop;
+
+  v_order_number := 'BG-' || to_char(now(), 'YYYY') || '-' ||
+                    upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+
+  insert into public.orders (
+    id, order_number, user_id, user_email, customer_name, phone,
+    shipping_address, city, notes, payment_method, payment_slip_url,
+    bank_reference, status, total_amount, total_cost, total_profit
+  )
+  values (
+    v_order_id, v_order_number, v_uid, v_email, trim(p_customer_name),
+    trim(p_phone), trim(p_shipping_address), trim(p_city), nullif(trim(coalesce(p_notes, '')), ''),
+    p_payment_method, nullif(p_payment_slip_path, ''), nullif(trim(coalesce(p_bank_reference, '')), ''),
+    'pending_review', v_total, v_cost, v_total - v_cost
+  );
+
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    v_qty := (v_item ->> 'quantity')::integer;
+    select * into v_product
+    from public.products
+    where id = v_item ->> 'product_id' and is_active = true
+    for update;
+
+    insert into public.order_items (
+      order_id, product_id, product_name, sku, quantity,
+      unit_price, unit_cost, line_total, line_profit
+    )
+    values (
+      v_order_id, v_product.id, v_product.name, v_product.sku, v_qty,
+      v_product.selling_price, v_product.cost_price,
+      v_product.selling_price * v_qty,
+      (v_product.selling_price - v_product.cost_price) * v_qty
+    );
+
+    update public.products
+    set stock_quantity = stock_quantity - v_qty, updated_at = now()
+    where id = v_product.id;
+  end loop;
+
+  insert into public.notifications (user_id, user_email, title, message, type, link)
+  values (
+    v_uid, v_email, 'Order ' || v_order_number || ' placed',
+    'Your order is awaiting payment review.', 'order_placed', 'dashboard.html'
+  );
+
+  update public.profiles
+  set phone = trim(p_phone),
+      default_address = trim(p_shipping_address) || ', ' || trim(p_city)
+  where id = v_uid;
+
+  return query select v_order_id, v_order_number;
+end;
+$$;
+
+revoke all on function public.place_order(text, text, text, text, text, text, text, text, jsonb)
+  from public, anon;
+grant execute on function public.place_order(text, text, text, text, text, text, text, text, jsonb)
+  to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Private payment slip storage. Customers can upload only to their own folder;
+-- only the owner and admins can read objects.
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'payment-slips', 'payment-slips', false, 5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Anyone can view payment slips" on storage.objects;
+drop policy if exists "Authenticated users can upload payment slips" on storage.objects;
+drop policy if exists "payment_slips_owner_or_admin_read" on storage.objects;
+drop policy if exists "payment_slips_owner_upload" on storage.objects;
+
+create policy "payment_slips_owner_or_admin_read" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'payment-slips'
+    and (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      or (select public.is_blake_admin())
+    )
+  );
+
+create policy "payment_slips_owner_upload" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'payment-slips'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+commit;
+
+-- Next frontend changes required before production checkout:
+-- * Read public catalogue from store_products (never products select *).
+-- * Upload payment slips to a path like <auth.uid()>/slip-<uuid>.jpg.
+-- * Call place_order() with product_id/quantity only.
+-- * Treat RPC errors as failed orders; clear the cart only after RPC success.
+-- * Use createSignedUrl() for admin/customer slip previews.
+-- * Add secure RPCs for ticket creation/replies and admin order-status transitions.
