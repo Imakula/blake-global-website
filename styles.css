@@ -1362,3 +1362,24 @@ table { max-width: 100%; }
     overflow-wrap: anywhere;
   }
 }
+
+
+/* Export Orders button: smooth, subtle colour cycle every 15 seconds */
+.btn-export-orders {
+  background: linear-gradient(120deg, #059669, #0891b2, #4f46e5, #7c3aed, #059669);
+  background-size: 300% 300%;
+  animation: exportOrdersColourCycle 15s ease-in-out infinite;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: 0 8px 24px rgba(8,145,178,0.22);
+}
+.btn-export-orders:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+@keyframes exportOrdersColourCycle {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-export-orders { animation: none; }
+}
