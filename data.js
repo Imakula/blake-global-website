@@ -48,7 +48,6 @@ window.BLAKE_DATA = {
       imageUrl: "DailyMax.webp",
       accentColor: "#10b981",
       sellingPrice: 6980,
-      costPrice: 4350,
       stockIncoming: 120,
       stockQuantity: 84,
       sortOrder: 1
@@ -86,7 +85,6 @@ window.BLAKE_DATA = {
       imageUrl: "PureLiver.webp",
       accentColor: "#06b6d4",
       sellingPrice: 8200,
-      costPrice: 5100,
       stockIncoming: 90,
       stockQuantity: 62,
       sortOrder: 2
@@ -122,7 +120,6 @@ window.BLAKE_DATA = {
       imageUrl: "Omega3.webp",
       accentColor: "#3b82f6",
       sellingPrice: 8800,
-      costPrice: 5450,
       stockIncoming: 100,
       stockQuantity: 71,
       sortOrder: 3
@@ -158,7 +155,6 @@ window.BLAKE_DATA = {
       imageUrl: "RoyalBee.webp",
       accentColor: "#f59e0b",
       sellingPrice: 4960,
-      costPrice: 3100,
       stockIncoming: 150,
       stockQuantity: 112,
       sortOrder: 4
@@ -189,7 +185,6 @@ window.BLAKE_DATA = {
       imageUrl: "CollagenUltra.webp",
       accentColor: "#8b5cf6",
       sellingPrice: 6100,
-      costPrice: 3800,
       stockIncoming: 80,
       stockQuantity: 48,
       sortOrder: 5
@@ -224,7 +219,6 @@ window.BLAKE_DATA = {
       imageUrl: "Triaglow.webp",
       accentColor: "#ec4899",
       sellingPrice: 7600,
-      costPrice: 4750,
       stockIncoming: 85,
       stockQuantity: 54,
       sortOrder: 6
@@ -260,7 +254,6 @@ window.BLAKE_DATA = {
       imageUrl: "SmartKids.webp",
       accentColor: "#f97316",
       sellingPrice: 5150,
-      costPrice: 3250,
       stockIncoming: 110,
       stockQuantity: 76,
       sortOrder: 7
