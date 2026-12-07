@@ -120,7 +120,10 @@ window.BlakeUI = (function () {
                     <div id="notif-dropdown" class="glass-panel hidden" style="position:absolute;right:0;top:48px;width:min(320px,88vw);border-radius:1rem;padding:1rem;z-index:60">
                       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
                         <strong style="font-size:0.85rem">Notifications</strong>
-                        ${unread > 0 ? `<button type="button" id="mark-all-read" style="background:none;border:none;color:#3b82f6;font-size:0.75rem;cursor:pointer;font-weight:700">Mark all read</button>` : `<span style="font-size:0.7rem;color:var(--text-muted)">All caught up</span>`}
+                        <div style="display:flex;align-items:center;gap:0.55rem">
+                          ${unread > 0 ? `<button type="button" id="mark-all-read" style="background:none;border:none;color:#3b82f6;font-size:0.75rem;cursor:pointer;font-weight:700">Mark all read</button>` : `<span style="font-size:0.7rem;color:var(--text-muted)">All caught up</span>`}
+                          <button type="button" id="notif-close-btn" class="notif-close-btn" aria-label="Close notifications" title="Close notifications">×</button>
+                        </div>
                       </div>
                       <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:0.5rem">
                         ${
@@ -203,6 +206,11 @@ window.BlakeUI = (function () {
       });
 
       document.getElementById("cart-open-btn")?.addEventListener("click", openCartDrawer);
+      document.getElementById("notif-close-btn")?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        document.getElementById("notif-dropdown")?.classList.add("hidden");
+      });
       document.getElementById("notif-btn")?.addEventListener("click", () => {
         const dd = document.getElementById("notif-dropdown");
         if (!dd) return;
