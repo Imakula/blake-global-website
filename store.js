@@ -832,37 +832,27 @@ window.BlakeStore = (function () {
   }
 
   async function createTicketAsync(payload) {
-    const t = createTicket(payload);
     const sb = getSupabaseClient();
-    if (sb && t) {
-      try {
-        const { data: authData } = await sb.auth.getUser();
-        const uid = authData?.user?.id || null;
-        const { data: ins } = await sb
-          .from("support_tickets")
-          .insert({
-            ticket_number: t.ticketNumber,
-            user_id: uid,
-            user_email: t.userEmail,
-            subject: t.subject,
-            category: t.category,
-            order_number: t.orderNumber || null,
-            priority: t.priority,
-            status: "open"
-          })
-          .select("*")
-          .single();
-        if (ins) {
-          await sb.from("ticket_messages").insert({
-            ticket_id: ins.id,
-            sender_role: "user",
-            sender_email: t.userEmail,
-            message: payload.message
-          });
-        }
-      } catch {}
+    if (!sb) return { error: "Secure support-ticket service is unavailable. Please try again." };
+    const subject = String(payload.subject || "").trim();
+    const message = String(payload.message || "").trim();
+    if (!subject || !message) return { error: "Please enter both a subject and message." };
+    try {
+      const { data, error } = await sb.rpc("create_support_ticket", {
+        p_subject: subject,
+        p_category: String(payload.category || "technical"),
+        p_order_number: String(payload.orderNumber || ""),
+        p_priority: String(payload.priority || "medium"),
+        p_message: message
+      });
+      if (error) throw error;
+      const result = Array.isArray(data) ? data[0] : data;
+      await syncFromSupabase();
+      return { ticket: getDb().tickets.find(ticket => ticket.id === result?.ticket_id) || result };
+    } catch (error) {
+      console.error("Blake Global support ticket creation failed:", error);
+      return { error: error.message || "Could not open your support ticket. Please try again." };
     }
-    return t;
   }
 
   async function replyTicketAsync(ticketId, payload) {
