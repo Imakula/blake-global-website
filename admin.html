@@ -85,7 +85,10 @@
                 <div id="adm-notif-dropdown" class="glass-panel hidden" style="position:absolute;right:0;top:48px;width:min(340px,88vw);border-radius:1rem;padding:1rem;z-index:60">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
                     <strong style="font-size:0.85rem">Admin Stock &amp; Order Alerts</strong>
-                    <span style="font-size:0.7rem;color:var(--text-muted)">${adminAlerts.length} alert(s)</span>
+                    <div style="display:flex;align-items:center;gap:0.55rem">
+                      <span style="font-size:0.7rem;color:var(--text-muted)">${adminAlerts.length} alert(s)</span>
+                      ${adminAlerts.length > 0 ? `<button type="button" id="adm-clear-alerts" class="btn btn-outline" style="padding:0.28rem 0.55rem;font-size:0.68rem">Clear All</button>` : ""}
+                    </div>
                   </div>
                   <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:0.45rem">
                     ${
@@ -126,6 +129,13 @@
 
           <div id="adm-body"></div>
         `;
+
+        document.getElementById("adm-clear-alerts")?.addEventListener("click", () => {
+          window.BlakeStore.dismissAdminAlerts(adminAlerts);
+          sessionStorage.removeItem("blake_admin_alerts_ack");
+          render();
+          window.BlakeUI.showToast("Current alerts cleared. New alerts will appear automatically.");
+        });
 
         document.getElementById("adm-notif-btn")?.addEventListener("click", () => {
           const dd = document.getElementById("adm-notif-dropdown");
