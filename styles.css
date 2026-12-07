@@ -1414,3 +1414,39 @@ table { max-width: 100%; }
 @media (max-width: 640px) {
   .notif-close-btn { width: 36px; height: 36px; flex-basis: 36px; }
 }
+
+
+/* Automatic month-based seasonal atmosphere: lightweight, pointer-safe particles */
+.seasonal-effects {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.seasonal-particle {
+  position: absolute;
+  top: -8vh;
+  opacity: 0;
+  line-height: 1;
+  user-select: none;
+  animation: seasonalFall linear infinite;
+  will-change: transform, opacity;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+@keyframes seasonalFall {
+  0% { transform: translate3d(0,-5vh,0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.72; }
+  85% { opacity: 0.62; }
+  100% { transform: translate3d(var(--drift),110vh,0) rotate(300deg); opacity: 0; }
+}
+.seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 0 0 9px rgba(147,197,253,.65); }
+.seasonal-avurudu .seasonal-particle { color: #f59e0b; text-shadow: 0 0 8px rgba(251,191,36,.4); }
+.seasonal-vesak .seasonal-particle,
+.seasonal-deepavali .seasonal-particle,
+.seasonal-new-year .seasonal-particle { color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,.65); }
+.seasonal-valentines .seasonal-particle { color: #fb7185; text-shadow: 0 0 9px rgba(251,113,133,.5); }
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-effects { display: none !important; }
+}
