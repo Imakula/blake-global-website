@@ -17,7 +17,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
-  <script src="store.js"></script>
+  <script src="store.js?v=20261208-alert-dismiss-fix"></script>
   <script src="ui.js"></script>
   <script>
     (function () {
@@ -130,11 +130,21 @@
           <div id="adm-body"></div>
         `;
 
-        document.getElementById("adm-clear-alerts")?.addEventListener("click", () => {
-          window.BlakeStore.dismissAdminAlerts(adminAlerts);
-          sessionStorage.removeItem("blake_admin_alerts_ack");
-          render();
-          window.BlakeUI.showToast("Current alerts cleared. New alerts will appear automatically.");
+        document.getElementById("adm-clear-alerts")?.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const clearButton = event.currentTarget;
+          clearButton.disabled = true;
+          try {
+            const dismissed = window.BlakeStore.dismissAdminAlerts(adminAlerts);
+            if (!dismissed) throw new Error("Could not save dismissed alerts on this device.");
+            sessionStorage.removeItem("blake_admin_alerts_ack");
+            render();
+            window.BlakeUI.showToast("Current alerts cleared. New alerts will appear automatically.");
+          } catch (error) {
+            clearButton.disabled = false;
+            window.BlakeUI.showToast(error.message || "Could not clear alerts. Please refresh and try again.", "error");
+          }
         });
 
         document.getElementById("adm-notif-btn")?.addEventListener("click", () => {
