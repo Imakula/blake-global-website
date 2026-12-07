@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Product Details | Blake Global (PVT) LTD</title>
-  <link rel="icon" href="favicon.ico" />
+  <link rel="icon" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 </head>
@@ -36,7 +36,7 @@
       root.innerHTML = `
         <div class="grid-2" style="align-items:start;gap:2rem">
           <div class="glass-panel" style="border-radius:1.75rem;padding:2rem;display:flex;justify-content:center;align-items:center;background:linear-gradient(180deg,rgba(255,255,255,0.95),rgba(241,245,249,0.9))">
-            <img src="${p.imageUrl}" alt="${p.name}" style="max-height:360px;width:auto;object-fit:contain;filter:drop-shadow(0 20px 30px rgba(0,0,0,0.28))" />
+            <img src="${p.imageUrl}" alt="${p.name}" fetchpriority="high" decoding="async" style="max-height:360px;width:auto;object-fit:contain;filter:drop-shadow(0 20px 30px rgba(0,0,0,0.28))" />
           </div>
 
           <div style="display:flex;flex-direction:column;gap:1rem">
@@ -82,7 +82,7 @@
               ${p.benefits.map((b) => `<li>${b}</li>`).join("")}
             </ul>
             <div class="benefit-photo-wrap">
-              <img class="benefit-photo" id="benefit-photo" src="${benefitImg}" alt="${p.name} key benefits" loading="lazy" tabindex="0" />
+              <img class="benefit-photo" id="benefit-photo" src="${benefitImg}" alt="${p.name} key benefits" loading="lazy" decoding="async" tabindex="0" />
               <div class="benefit-hint">Hover to zoom • Click to view full size</div>
             </div>
           </div>
