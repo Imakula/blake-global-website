@@ -110,7 +110,7 @@ create table if not exists public.products (
 );
 
 create or replace view public.store_products
-with (security_invoker = true)
+with (security_invoker = false)
 as
 select
   id, slug, sku, name, category, tagline, short_desc, full_desc,
@@ -247,6 +247,7 @@ drop policy if exists "Admin full access profiles" on public.profiles;
 drop policy if exists "Users can view own orders" on public.orders;
 drop policy if exists "Users can create own orders" on public.orders;
 drop policy if exists "Admin full access orders" on public.orders;
+drop policy if exists "orders_admin_update" on public.orders;
 drop policy if exists "Users can view own order items" on public.order_items;
 drop policy if exists "Users can insert own order items" on public.order_items;
 drop policy if exists "Admin full access order items" on public.order_items;
@@ -256,6 +257,7 @@ drop policy if exists "Admin full access tickets" on public.support_tickets;
 drop policy if exists "Users can view own ticket messages" on public.ticket_messages;
 drop policy if exists "Users can add ticket messages" on public.ticket_messages;
 drop policy if exists "Admin full access ticket messages" on public.ticket_messages;
+drop policy if exists "ticket_messages_admin_insert" on public.ticket_messages;
 drop policy if exists "Users can view own notifications" on public.notifications;
 drop policy if exists "Users can update own notifications" on public.notifications;
 drop policy if exists "Users can insert notifications" on public.notifications;
@@ -279,6 +281,10 @@ create policy "products_admin_all" on public.products
 create policy "orders_select_owner_or_admin" on public.orders
   for select to authenticated
   using (user_id = (select auth.uid()) or (select public.is_blake_admin()));
+create policy "orders_admin_update" on public.orders
+  for update to authenticated
+  using ((select public.is_blake_admin()))
+  with check ((select public.is_blake_admin()));
 
 create policy "order_items_select_owner_or_admin" on public.order_items
   for select to authenticated
@@ -297,6 +303,10 @@ create policy "tickets_select_owner_or_admin" on public.support_tickets
 create policy "tickets_admin_update" on public.support_tickets
   for update to authenticated
   using ((select public.is_blake_admin()))
+  with check ((select public.is_blake_admin()));
+
+create policy "ticket_messages_admin_insert" on public.ticket_messages
+  for insert to authenticated
   with check ((select public.is_blake_admin()));
 
 create policy "ticket_messages_select_owner_or_admin" on public.ticket_messages
@@ -337,7 +347,7 @@ revoke all on public.profiles, public.products, public.orders, public.order_item
 grant select on public.store_products to anon, authenticated;
 grant select on public.site_settings to anon, authenticated;
 
-grant select on public.profiles, public.orders, public.order_items,
+grant select on public.profiles, public.products, public.orders, public.order_items,
   public.support_tickets, public.ticket_messages, public.notifications
   to authenticated;
 
