@@ -383,6 +383,68 @@ grant update (is_read) on public.notifications to authenticated;
 -- payment_slip_url stores a private bucket object path, not a public URL.
 -- ---------------------------------------------------------------------------
 -- ---------------------------------------------------------------------------
+-- Atomic admin support reply: update status, save message and notify the owner.
+-- ---------------------------------------------------------------------------
+create or replace function public.admin_reply_ticket(
+  p_ticket_id uuid,
+  p_message text
+)
+returns table (ticket_id uuid, ticket_status text)
+language plpgsql
+security definer
+set search_path = ''
+as $ticket_reply$
+declare
+  v_ticket public.support_tickets%rowtype;
+  v_message text := trim(coalesce(p_message, ''));
+begin
+  if not public.is_blake_admin() then
+    raise exception 'Admin access required';
+  end if;
+  if length(v_message) = 0 or length(v_message) > 5000 then
+    raise exception 'Reply must contain 1 to 5000 characters';
+  end if;
+
+  select * into v_ticket
+  from public.support_tickets
+  where id = p_ticket_id
+  for update;
+  if not found then
+    raise exception 'Support ticket not found';
+  end if;
+
+  insert into public.ticket_messages (
+    ticket_id, sender_role, sender_email, message
+  ) values (
+    v_ticket.id, 'admin',
+    lower(coalesce(auth.jwt() ->> 'email', 'admin')),
+    v_message
+  );
+
+  update public.support_tickets
+  set status = case when status = 'closed' then 'in_progress' else 'in_progress' end,
+      updated_at = now()
+  where id = v_ticket.id;
+
+  insert into public.notifications (
+    user_id, user_email, title, message, type, link
+  ) values (
+    v_ticket.user_id,
+    v_ticket.user_email,
+    'Support team replied — ' || v_ticket.ticket_number,
+    left(v_message, 180),
+    'ticket_reply',
+    'dashboard.html?tab=tickets'
+  );
+
+  return query select v_ticket.id, 'in_progress'::text;
+end;
+$ticket_reply$;
+
+revoke all on function public.admin_reply_ticket(uuid, text) from public, anon;
+grant execute on function public.admin_reply_ticket(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Admin-only order transitions. Rejection restores stock exactly once.
 -- ---------------------------------------------------------------------------
 create or replace function public.admin_update_order(
