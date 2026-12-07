@@ -422,7 +422,7 @@ begin
   );
 
   update public.support_tickets
-  set status = case when status = 'closed' then 'in_progress' else 'in_progress' end,
+  set status = 'in_progress',
       updated_at = now()
   where id = v_ticket.id;
 
