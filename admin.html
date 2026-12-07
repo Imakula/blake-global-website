@@ -381,13 +381,17 @@
                 window.BlakeUI.showToast("Please enter the Courier Order ID.", "error");
                 return;
               }
-              await window.BlakeStore.updateOrderStatusAsync(id, {
+              const result = await window.BlakeStore.updateOrderStatusAsync(id, {
                 status: "approved",
                 courierName,
                 courierTrackingId: trackingId
               });
+              if (result.error) {
+                window.BlakeUI.showToast(result.error, "error");
+                return;
+              }
               window.BlakeUI.showToast("Order approved & Tracking ID sent to user!");
-                    render();
+              render();
             });
           });
 
@@ -395,12 +399,16 @@
             btn.addEventListener("click", async () => {
               const reason = prompt("Reason for rejecting this order:", "Payment slip unreadable / mismatch");
               if (reason === null) return;
-              await window.BlakeStore.updateOrderStatusAsync(btn.dataset.id, {
+              const result = await window.BlakeStore.updateOrderStatusAsync(btn.dataset.id, {
                 status: "rejected",
                 rejectionReason: reason
               });
+              if (result.error) {
+                window.BlakeUI.showToast(result.error, "error");
+                return;
+              }
               window.BlakeUI.showToast("Order rejected & stock restored.");
-                    render();
+              render();
             });
           });
         } else if (tab === "inventory") {
