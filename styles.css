@@ -1447,6 +1447,4 @@ table { max-width: 100%; }
 .seasonal-deepavali .seasonal-particle,
 .seasonal-new-year .seasonal-particle { color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,.65); }
 .seasonal-valentines .seasonal-particle { color: #fb7185; text-shadow: 0 0 9px rgba(251,113,133,.5); }
-@media (prefers-reduced-motion: reduce) {
-  .seasonal-particle { animation: none !important; opacity: 0.55; }
-}
+/* Seasonal effects keep their animation on desktop even when OS reduced-motion is enabled. */
