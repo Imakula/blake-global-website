@@ -17,7 +17,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
-  <script src="store.js?v=20261208-alert-dismiss-fix"></script>
+  <script src="store.js?v=20261208-bank-settings-save-fix"></script>
   <script src="ui.js"></script>
   <script>
     (function () {
@@ -540,22 +540,48 @@
             <form id="settings-form" class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:0.9rem">
               <h2 style="margin:0;font-size:1.1rem">Bank Transfer &amp; Courier Tracking Settings</h2>
               <div class="grid-2">
-                <div><label style="font-size:0.75rem;font-weight:700">Bank Name</label><input id="s-bank" class="input" value="${settings.bankName}" /></div>
-                <div><label style="font-size:0.75rem;font-weight:700">Account Name</label><input id="s-accname" class="input" value="${settings.accountName}" /></div>
-                <div><label style="font-size:0.75rem;font-weight:700">Account Number</label><input id="s-accno" class="input" value="${settings.accountNumber}" /></div>
-                <div><label style="font-size:0.75rem;font-weight:700">Branch</label><input id="s-branch" class="input" value="${settings.branchName}" /></div>
+                <div>
+                  <label for="s-bank" style="font-size:0.75rem;font-weight:700">Sri Lankan Bank</label>
+                  <select id="s-bank" class="input" required>
+                    ${(window.BLAKE_DATA.SRI_LANKA_BANKS || []).map((bank) => `<option value="${bank.name}" ${settings.bankName === bank.name ? "selected" : ""}>${bank.name}</option>`).join("")}
+                  </select>
+                  <div id="s-bank-preview" style="display:flex;align-items:center;gap:0.65rem;margin-top:0.6rem;min-height:46px">
+                    <img src="${(window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === settings.bankName)?.logo || ""}" alt="" style="max-width:150px;max-height:42px;object-fit:contain" />
+                    <span style="font-size:0.75rem;color:var(--text-muted)">Selected bank logo preview</span>
+                  </div>
+                </div>
+                <div><label style="font-size:0.75rem;font-weight:700">Account Name</label><input id="s-accname" class="input" value="${settings.accountName}" required /></div>
+                <div><label style="font-size:0.75rem;font-weight:700">Account Number</label><input id="s-accno" class="input" value="${settings.accountNumber}" required /></div>
+                <div><label style="font-size:0.75rem;font-weight:700">Branch</label><input id="s-branch" class="input" value="${settings.branchName}" required /></div>
               </div>
-              <button type="submit" class="btn btn-primary" style="align-self:flex-start">Save Settings</button>
+              <button id="s-save-btn" type="submit" class="btn btn-primary" style="align-self:flex-start">Save Settings</button>
             </form>`;
+          const bankSelect = document.getElementById("s-bank");
+          bankSelect.addEventListener("change", () => {
+            const selected = (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === bankSelect.value);
+            const preview = document.getElementById("s-bank-preview");
+            preview.innerHTML = selected ? `<img src="${selected.logo}" alt="${selected.name} official logo" style="max-width:150px;max-height:42px;object-fit:contain" /><span style="font-size:0.75rem;color:var(--text-muted)">${selected.name}</span>` : "";
+          });
           document.getElementById("settings-form").addEventListener("submit", async (e) => {
             e.preventDefault();
-            await window.BlakeStore.saveSettingsAsync({
-              bankName: document.getElementById("s-bank").value,
-              accountName: document.getElementById("s-accname").value,
-              accountNumber: document.getElementById("s-accno").value,
-              branchName: document.getElementById("s-branch").value
-            });
-            window.BlakeUI.showToast("Settings saved!");
+            const button = document.getElementById("s-save-btn");
+            button.disabled = true;
+            button.textContent = "Saving...";
+            try {
+              await window.BlakeStore.saveSettingsAsync({
+                bankName: bankSelect.value,
+                accountName: document.getElementById("s-accname").value.trim(),
+                accountNumber: document.getElementById("s-accno").value.trim(),
+                branchName: document.getElementById("s-branch").value.trim()
+              });
+              window.BlakeUI.showToast("Bank account settings saved successfully!");
+            } catch (error) {
+              console.error("Bank settings save failed:", error);
+              window.BlakeUI.showToast(error.message || "Could not save bank settings.", "error");
+            } finally {
+              button.disabled = false;
+              button.textContent = "Save Settings";
+            }
           });
         }
       }
