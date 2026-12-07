@@ -739,36 +739,23 @@ window.BlakeStore = (function () {
   }
 
   async function updateOrderStatusAsync(orderId, patch) {
-    const updated = updateOrderStatus(orderId, patch);
-    const sb = getSupabaseClient();
-    if (sb && updated) {
-      try {
-        await sb
-          .from("orders")
-          .update({
-            status: patch.status,
-            courier_name: patch.courierName ?? updated.courierName,
-            courier_tracking_id: patch.courierTrackingId ?? updated.courierTrackingId,
-            rejection_reason: patch.rejectionReason ?? updated.rejectionReason,
-            approved_at: patch.status === "approved" ? new Date().toISOString() : undefined
-          })
-          .eq("id", orderId);
-        await sb.from("notifications").insert({
-          user_email: updated.userEmail,
-          title:
-            patch.status === "rejected"
-              ? "Order " + updated.orderNumber + " Rejected"
-              : "Order " + updated.orderNumber + " Approved!",
-          message:
-            patch.status === "rejected"
-              ? patch.rejectionReason || "Order verification failed."
-              : "Courier ID: " + (updated.courierTrackingId || "Assigned") + ". Click Track My Package!",
-          type: patch.status === "rejected" ? "order_rejected" : "tracking_added",
-          link: "dashboard.html"
-        });
-      } catch {}
+    const sb=getSupabaseClient();
+    if(!sb) return {error:"Secure order management is not configured."};
+    try {
+      const {data,error}=await sb.rpc("admin_update_order",{
+        p_order_id:orderId,p_status:patch.status,
+        p_rejection_reason:patch.rejectionReason || "",
+        p_courier_name:patch.courierName || "",
+        p_courier_tracking_id:patch.courierTrackingId || ""
+      });
+      if(error) throw error;
+      await syncFromSupabase();
+      const updated=getDb().orders.find(o=>o.id===orderId);
+      return {order:updated || (Array.isArray(data)?data[0]:data)};
+    } catch(error) {
+      console.error("Blake Global admin order update failed:",error);
+      return {error:error.message || "Could not update this order. Please refresh and try again."};
     }
-    return updated;
   }
 
   async function updateProductAsync(id, patch) {
