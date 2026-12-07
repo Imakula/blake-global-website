@@ -767,7 +767,14 @@ window.BlakeStore = (function () {
         p_courier_tracking_id:patch.courierTrackingId || ""
       });
       if(error) throw error;
-      await syncFromSupabase();
+
+      // The status change is committed by the RPC. Keep it successful even if
+      // the optional dashboard refresh fails, so admins do not retry a committed action.
+      try {
+        await syncFromSupabase();
+      } catch (syncError) {
+        console.warn("Order status was updated, but the follow-up data refresh failed:", syncError);
+      }
       const updated=getDb().orders.find(o=>o.id===orderId);
       return {order:updated || (Array.isArray(data)?data[0]:data)};
     } catch(error) {
