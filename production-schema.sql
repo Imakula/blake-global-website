@@ -264,6 +264,20 @@ drop policy if exists "Users can insert notifications" on public.notifications;
 drop policy if exists "Admin full access notifications" on public.notifications;
 drop policy if exists "Public can read site settings" on public.site_settings;
 drop policy if exists "Admin full access settings" on public.site_settings;
+drop policy if exists "profiles_select_self_or_admin" on public.profiles;
+drop policy if exists "profiles_update_self_or_admin" on public.profiles;
+drop policy if exists "products_admin_all" on public.products;
+drop policy if exists "orders_select_owner_or_admin" on public.orders;
+drop policy if exists "orders_admin_update" on public.orders;
+drop policy if exists "order_items_select_owner_or_admin" on public.order_items;
+drop policy if exists "tickets_select_owner_or_admin" on public.support_tickets;
+drop policy if exists "tickets_admin_update" on public.support_tickets;
+drop policy if exists "ticket_messages_admin_insert" on public.ticket_messages;
+drop policy if exists "ticket_messages_select_owner_or_admin" on public.ticket_messages;
+drop policy if exists "notifications_select_owner_or_admin" on public.notifications;
+drop policy if exists "notifications_update_owner_read_state" on public.notifications;
+drop policy if exists "settings_read_public" on public.site_settings;
+drop policy if exists "settings_admin_all" on public.site_settings;
 
 create policy "profiles_select_self_or_admin" on public.profiles
   for select to authenticated
