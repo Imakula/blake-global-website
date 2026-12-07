@@ -28,6 +28,41 @@
       let chartPeriod = "daily";
       let orderFilter = "all";
 
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, ch => ({
+          "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+        }[ch]));
+      }
+
+      function csvCell(value) {
+        return '"' + String(value ?? "").replace(/"/g, '""') + '"';
+      }
+
+      function exportOrdersCsv(orders) {
+        const headers = ["Order ID","Date","Status","Customer Name","Email","Phone","Address","City","Payment Method","Product","SKU","Quantity","Unit Price (LKR)","Line Total (LKR)","Order Total (LKR)","Notes"];
+        const rows = [];
+        orders.forEach(o => {
+          const items = o.items?.length ? o.items : [null];
+          items.forEach(item => rows.push([
+            o.orderNumber, new Date(o.createdAt).toLocaleString(), o.status,
+            o.customerName, o.userEmail, o.phone, o.shippingAddress, o.city,
+            o.paymentMethod, item?.productName || "", item?.sku || "",
+            item?.quantity ?? "", item?.unitPrice ?? "", item?.lineTotal ?? "",
+            o.totalAmount, o.notes || ""
+          ]));
+        });
+        const csv = "\\uFEFF" + [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\\r\\n");
+        const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "Blake-Global-Orders-" + new Date().toISOString().slice(0,10) + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
       function render() {
         const root = document.getElementById("admin-root");
         if (!window.BlakeStore.isAdminLoggedIn()) {
@@ -341,15 +376,18 @@
               : a.orders.filter((o) => o.status === orderFilter);
 
           body.innerHTML = `
-            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem">
-              ${[
-                ["all", "All Orders (" + a.orders.length + ")"],
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem">
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
+                ${[
+                  ["all", "All Orders (" + a.orders.length + ")"],
                 ["pending_review", "Pending (" + a.orders.filter((o) => o.status === "pending_review").length + ")"],
                 ["approved", "Approved (" + a.orders.filter((o) => ["approved", "dispatched", "delivered"].includes(o.status)).length + ")"],
                 ["rejected", "Rejected (" + a.orders.filter((o) => o.status === "rejected").length + ")"]
               ]
-                .map(([fid, flbl]) => `<button type="button" class="btn ${orderFilter === fid ? "btn-primary" : "btn-outline"} ord-filter-btn" data-f="${fid}" style="font-size:0.76rem;padding:0.45rem 0.85rem">${flbl}</button>`)
-                .join("")}
+                  .map(([fid, flbl]) => `<button type="button" class="btn ${orderFilter === fid ? "btn-primary" : "btn-outline"} ord-filter-btn" data-f="${fid}" style="font-size:0.76rem;padding:0.45rem 0.85rem">${flbl}</button>`)
+                  .join("")}
+              </div>
+              <button type="button" id="adm-export-orders" class="btn btn-emerald">⬇ Export Excel (CSV)</button>
             </div>
           ` + (filteredOrders.length
             ? filteredOrders
@@ -360,9 +398,26 @@
                 <div>
                   <strong>${o.orderNumber}</strong>
                   <span class="pill ${o.status === "rejected" ? "pill-rose" : o.status === "pending_review" ? "pill-amber" : "pill-emerald"}" style="margin-left:0.5rem">${o.status}</span>
-                  <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">${o.customerName} (${o.userEmail}) • ${o.phone} • ${o.shippingAddress}, ${o.city}</div>
+                  <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">${escapeHtml(o.customerName)} • ${escapeHtml(o.userEmail)}</div>
                 </div>
                 <strong style="font-size:1.1rem;color:#10b981">${window.BLAKE_DATA.formatLKR(o.totalAmount)}</strong>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.65rem;margin-top:0.85rem">
+                <div style="padding:0.7rem;border:1px solid var(--border);border-radius:0.8rem">
+                  <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:0.25rem">PHONE NUMBER</div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem"><strong>${escapeHtml(o.phone || "Not provided")}</strong><button type="button" class="btn btn-outline ord-copy-btn" data-copy="${encodeURIComponent(o.phone || "")}" style="padding:0.3rem 0.55rem;font-size:0.7rem" ${o.phone ? "" : "disabled"}>Copy</button></div>
+                </div>
+                <div style="padding:0.7rem;border:1px solid var(--border);border-radius:0.8rem">
+                  <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:0.25rem">DELIVERY ADDRESS</div>
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem"><strong style="font-size:0.8rem;overflow-wrap:anywhere">${escapeHtml([o.shippingAddress,o.city].filter(Boolean).join(", ") || "Not provided")}</strong><button type="button" class="btn btn-outline ord-copy-btn" data-copy="${encodeURIComponent([o.shippingAddress,o.city].filter(Boolean).join(", "))}" style="padding:0.3rem 0.55rem;font-size:0.7rem" ${o.shippingAddress || o.city ? "" : "disabled"}>Copy</button></div>
+                </div>
+              </div>
+
+              <div style="margin-top:0.9rem;padding:0.85rem;border:1px solid var(--border);border-radius:0.9rem">
+                <strong style="font-size:0.82rem">🛍️ Ordered Products (${o.items?.length || 0})</strong>
+                ${o.items?.length ? `<div style="overflow-x:auto;margin-top:0.55rem"><table style="width:100%;font-size:0.76rem"><thead><tr><th style="text-align:left;padding:0.45rem">Product</th><th style="text-align:left;padding:0.45rem">SKU</th><th style="text-align:right;padding:0.45rem">Qty</th><th style="text-align:right;padding:0.45rem">Unit Price</th><th style="text-align:right;padding:0.45rem">Subtotal</th></tr></thead><tbody>${o.items.map(it => `<tr><td style="padding:0.45rem">${escapeHtml(it.productName)}</td><td style="padding:0.45rem">${escapeHtml(it.sku)}</td><td style="padding:0.45rem;text-align:right"><strong>${Number(it.quantity || 0)}</strong></td><td style="padding:0.45rem;text-align:right">${window.BLAKE_DATA.formatLKR(it.unitPrice)}</td><td style="padding:0.45rem;text-align:right">${window.BLAKE_DATA.formatLKR(it.lineTotal)}</td></tr>`).join("")}</tbody></table></div>` : `<p style="font-size:0.75rem;color:var(--text-muted);margin:0.5rem 0 0">Product details are unavailable for this order.</p>`}
+                ${o.notes ? `<div style="font-size:0.75rem;margin-top:0.55rem;color:var(--text-muted)">Customer note: ${escapeHtml(o.notes)}</div>` : ""}
               </div>
 
               ${o.paymentSlipSignedUrl ? (o.paymentSlipSignedUrl.toLowerCase().includes(".pdf") ? `<div style="margin-top:0.75rem"><a href="${o.paymentSlipSignedUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">View Payment Slip (PDF)</a></div>` : `<div style="margin-top:0.75rem"><a href="${o.paymentSlipSignedUrl}" target="_blank" rel="noopener noreferrer"><img src="${o.paymentSlipSignedUrl}" alt="Payment slip" style="max-height:180px;border-radius:0.75rem;border:1px solid var(--border)" /></a></div>`) : (o.paymentSlipDataUrl ? `<p style="font-size:0.75rem;color:var(--text-muted)">Private slip link unavailable. Refresh and try again.</p>` : "")}
@@ -384,6 +439,26 @@
             )
             .join("")
             : `<div class="glass-panel" style="border-radius:1.25rem;padding:2rem;text-align:center;color:var(--text-muted)">No orders in this category.</div>`);
+
+          document.getElementById("adm-export-orders")?.addEventListener("click", () => {
+            if (!a.orders.length) {
+              window.BlakeUI.showToast("There are no orders to export.", "error");
+              return;
+            }
+            exportOrdersCsv(a.orders);
+            window.BlakeUI.showToast("Orders exported. Open the CSV file in Excel.");
+          });
+
+          body.querySelectorAll(".ord-copy-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(decodeURIComponent(btn.dataset.copy || ""));
+                window.BlakeUI.showToast("Copied to clipboard!");
+              } catch (error) {
+                window.BlakeUI.showToast("Copy failed. Please copy the text manually.", "error");
+              }
+            });
+          });
 
           body.querySelectorAll(".ord-filter-btn").forEach((b) => {
             b.addEventListener("click", () => {
