@@ -124,6 +124,7 @@
                       <span style="font-size:0.7rem;color:var(--text-muted)">${adminAlerts.length} alert(s)</span>
                       ${adminAlerts.length > 0 ? `<button type="button" id="adm-clear-alerts" class="btn btn-outline" style="padding:0.28rem 0.55rem;font-size:0.68rem">Clear All</button>` : ""}
                       <button type="button" id="adm-alert-minimize" class="btn btn-outline" aria-expanded="true" title="Minimize alerts" style="padding:0.28rem 0.55rem;font-size:0.68rem">−</button>
+                      <button type="button" id="adm-alert-close" class="notif-close-btn" aria-label="Close stock and order alerts" title="Close alerts">×</button>
                     </div>
                   </div>
                   <div id="adm-alert-content">
@@ -183,6 +184,12 @@
             clearButton.disabled = false;
             window.BlakeUI.showToast(error.message || "Could not clear alerts. Please refresh and try again.", "error");
           }
+        });
+
+        document.getElementById("adm-alert-close")?.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          document.getElementById("adm-notif-dropdown")?.classList.add("hidden");
         });
 
         document.getElementById("adm-alert-minimize")?.addEventListener("click", (event) => {
