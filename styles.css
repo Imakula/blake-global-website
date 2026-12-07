@@ -1368,7 +1368,7 @@ table { max-width: 100%; }
 .btn-export-orders {
   background: linear-gradient(120deg, #059669, #0891b2, #4f46e5, #7c3aed, #059669);
   background-size: 300% 300%;
-  animation: exportOrdersColourCycle 15s ease-in-out infinite;
+  animation: exportOrdersColourCycle 5s ease-in-out infinite;
   color: #fff;
   border: 1px solid rgba(255,255,255,0.18);
   box-shadow: 0 8px 24px rgba(8,145,178,0.22);
