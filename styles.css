@@ -1448,5 +1448,5 @@ table { max-width: 100%; }
 .seasonal-new-year .seasonal-particle { color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,.65); }
 .seasonal-valentines .seasonal-particle { color: #fb7185; text-shadow: 0 0 9px rgba(251,113,133,.5); }
 @media (prefers-reduced-motion: reduce) {
-  .seasonal-effects { display: none !important; }
+  .seasonal-particle { animation: none !important; opacity: 0.55; }
 }
