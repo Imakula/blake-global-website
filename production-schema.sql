@@ -407,6 +407,9 @@ begin
   if p_status not in ('approved','dispatched','delivered','rejected') then
     raise exception 'Invalid order status';
   end if;
+  if p_status = 'approved' and length(trim(coalesce(p_courier_tracking_id,''))) = 0 then
+    raise exception 'Courier tracking ID is required for approval';
+  end if;
 
   select * into v_order
   from public.orders
@@ -434,10 +437,15 @@ begin
 
   if p_status = 'rejected' and v_order.status <> 'rejected' then
     update public.products p
-    set stock_quantity = p.stock_quantity + oi.quantity,
+    set stock_quantity = p.stock_quantity + restored.quantity,
         updated_at = now()
-    from public.order_items oi
-    where oi.order_id = v_order.id and p.id = oi.product_id;
+    from (
+      select product_id, sum(quantity)::integer as quantity
+      from public.order_items
+      where order_id = v_order.id
+      group by product_id
+    ) as restored
+    where p.id = restored.product_id;
   end if;
 
   update public.orders
@@ -519,14 +527,26 @@ begin
   end if;
   if p_payment_method = 'bank_transfer' then
     if coalesce(p_payment_slip_path, '') = ''
-       or split_part(p_payment_slip_path, '/', 1) <> v_uid::text then
+       or split_part(p_payment_slip_path, '/', 1) <> v_uid::text
+       or not exists (
+         select 1 from storage.objects
+         where bucket_id = 'payment-slips' and name = p_payment_slip_path
+       ) then
       raise exception 'A valid payment slip upload is required';
     end if;
   elsif coalesce(p_payment_slip_path, '') <> '' then
     raise exception 'COD orders must not include a payment slip';
   end if;
 
-  for v_item in select value from jsonb_array_elements(p_items)
+  -- Aggregate duplicate product IDs and lock rows in stable ID order.
+  for v_item in
+    select jsonb_build_object(
+      'product_id', e.value ->> 'product_id',
+      'quantity', sum((e.value ->> 'quantity')::integer)
+    )
+    from jsonb_array_elements(p_items) as e(value)
+    group by e.value ->> 'product_id'
+    order by e.value ->> 'product_id'
   loop
     if coalesce(v_item ->> 'product_id', '') = '' then
       raise exception 'Invalid product in cart';
