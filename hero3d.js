@@ -1,31 +1,39 @@
-// Interactive Three.js 3D Bio-Globe & Floating Nutraceutical Capsules
+// Visibility-aware Three.js hero scene. Keeps the full desktop scene quality.
 window.initBlakeHero3D = function (canvasId) {
   const canvas = document.getElementById(canvasId);
   if (!canvas || typeof THREE === "undefined" || canvas.dataset.init === "1") return;
+  const parent = canvas.parentElement;
+  if (!parent) return;
   canvas.dataset.init = "1";
 
-  const parent = canvas.parentElement;
+  const smallScreen = window.matchMedia("(max-width: 767px)").matches;
+  const lowPower = smallScreen ||
+    (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
+    (navigator.connection && navigator.connection.saveData);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const width = Math.max(1, parent.clientWidth);
+  const height = Math.max(1, parent.clientHeight);
+
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(
-    45,
-    parent.clientWidth / Math.max(1, parent.clientHeight),
-    0.1,
-    100
-  );
+  const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
   camera.position.z = 7.2;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(parent.clientWidth, parent.clientHeight);
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: !lowPower,
+    alpha: true,
+    powerPreference: lowPower ? "low-power" : "high-performance"
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.15 : 1.5));
+  renderer.setSize(width, height);
 
   const group = new THREE.Group();
   scene.add(group);
-
   scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+
   const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
   keyLight.position.set(5, 6, 5);
   scene.add(keyLight);
-
   const rimLight = new THREE.DirectionalLight(0x10b981, 1.8);
   rimLight.position.set(-5, -4, 3);
   scene.add(rimLight);
@@ -65,47 +73,111 @@ window.initBlakeHero3D = function (canvasId) {
       new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.2, metalness: 0.45 })
     );
     group.add(mesh);
-    capsules.push({ mesh, speed: 0.14 + (i % 4) * 0.04, radius: 2.1 + (i % 3) * 0.55, offset: (i / 10) * Math.PI * 2, yAmp: 0.65 + (i % 3) * 0.3 });
+    capsules.push({
+      mesh,
+      speed: 0.14 + (i % 4) * 0.04,
+      radius: 2.1 + (i % 3) * 0.55,
+      offset: (i / 10) * Math.PI * 2,
+      yAmp: 0.65 + (i % 3) * 0.3
+    });
   }
 
   let targetX = 0;
   let targetY = 0;
-  window.addEventListener("pointermove", (e) => {
-    const rect = parent.getBoundingClientRect();
-    targetY = (((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1) * 0.4;
-    targetX = (((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1) * 0.25;
-  }, { passive: true });
-
-  window.addEventListener("resize", () => {
-    camera.aspect = parent.clientWidth / Math.max(1, parent.clientHeight);
-    camera.updateProjectionMatrix();
-    renderer.setSize(parent.clientWidth, parent.clientHeight);
-  });
-
-  let isHeroVisible = true;
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver((entries) => {
-      isHeroVisible = entries[0]?.isIntersecting ?? true;
-    }, { threshold: 0.05 }).observe(parent);
-  }
-
+  let rafId = 0;
+  let visible = true;
+  let destroyed = false;
   const clock = new THREE.Clock();
-  function animate() {
-    requestAnimationFrame(animate);
-    if (!isHeroVisible || document.hidden) return;
+
+  function draw() {
+    if (destroyed) return;
     const t = clock.getElapsedTime();
-    group.rotation.y += (targetY - group.rotation.y) * 0.025 + 0.0012;
-    group.rotation.x += (targetX - group.rotation.x) * 0.025;
-    globeWire.rotation.y = t * 0.08;
-    ring1.rotation.z = t * 0.11;
-    ring2.rotation.y = -t * 0.09;
-    capsules.forEach((c) => {
-      const a = t * c.speed + c.offset;
-      c.mesh.position.set(Math.cos(a) * c.radius, Math.sin(a * 1.2) * c.yAmp, Math.sin(a) * c.radius);
-      c.mesh.rotation.x += 0.005;
-      c.mesh.rotation.y += 0.006;
-    });
+    if (!reducedMotion) {
+      group.rotation.y += (targetY - group.rotation.y) * 0.025 + 0.0012;
+      group.rotation.x += (targetX - group.rotation.x) * 0.025;
+      globeWire.rotation.y = t * 0.08;
+      ring1.rotation.z = t * 0.11;
+      ring2.rotation.y = -t * 0.09;
+      capsules.forEach((c) => {
+        const a = t * c.speed + c.offset;
+        c.mesh.position.set(Math.cos(a) * c.radius, Math.sin(a * 1.2) * c.yAmp, Math.sin(a) * c.radius);
+        c.mesh.rotation.x += 0.005;
+        c.mesh.rotation.y += 0.006;
+      });
+    }
     renderer.render(scene, camera);
   }
-  animate();
+
+  function animate() {
+    rafId = 0;
+    if (destroyed || !visible || document.hidden || reducedMotion) return;
+    draw();
+    rafId = requestAnimationFrame(animate);
+  }
+  function start() {
+    if (destroyed || !visible || document.hidden || reducedMotion || rafId) return;
+    rafId = requestAnimationFrame(animate);
+  }
+  function stop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+  function resize() {
+    if (destroyed) return;
+    const w = Math.max(1, parent.clientWidth);
+    const h = Math.max(1, parent.clientHeight);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    if (!rafId) draw();
+  }
+
+  const onPointerMove = (event) => {
+    if (lowPower || reducedMotion) return;
+    const rect = parent.getBoundingClientRect();
+    targetY = (((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1) * 0.4;
+    targetX = (((event.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1) * 0.25;
+  };
+  const onVisibilityChange = () => {
+    if (document.hidden) stop();
+    else start();
+  };
+  const onPageHide = (event) => {
+    stop();
+    if (event.persisted) return;
+    destroyed = true;
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    parent.removeEventListener("pointermove", onPointerMove);
+    if (intersectionObserver) intersectionObserver.disconnect();
+    if (resizeObserver) resizeObserver.disconnect();
+    window.removeEventListener("resize", resize);
+    renderer.dispose();
+  };
+  const onPageShow = () => start();
+
+  parent.addEventListener("pointermove", onPointerMove, { passive: true });
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("pagehide", onPageHide);
+  window.addEventListener("pageshow", onPageShow);
+
+  let intersectionObserver;
+  if ("IntersectionObserver" in window) {
+    intersectionObserver = new IntersectionObserver((entries) => {
+      visible = !!entries[0]?.isIntersecting;
+      if (visible) start();
+      else stop();
+    }, { threshold: 0.05 });
+    intersectionObserver.observe(parent);
+  }
+
+  let resizeObserver;
+  if ("ResizeObserver" in window) {
+    resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(parent);
+  } else {
+    window.addEventListener("resize", resize, { passive: true });
+  }
+
+  draw();
+  start();
 };
