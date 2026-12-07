@@ -1420,7 +1420,7 @@ table { max-width: 100%; }
 .seasonal-effects {
   position: fixed;
   inset: 0;
-  z-index: 2;
+  z-index: 80;
   overflow: hidden;
   pointer-events: none;
   contain: strict;
