@@ -345,7 +345,7 @@
                 <strong style="font-size:1.1rem;color:#10b981">${window.BLAKE_DATA.formatLKR(o.totalAmount)}</strong>
               </div>
 
-              ${o.paymentSlipDataUrl ? `<div style="margin-top:0.75rem"><img src="${o.paymentSlipDataUrl}" alt="Slip" style="max-height:180px;border-radius:0.75rem;border:1px solid var(--border)" /></div>` : ""}
+              ${o.paymentSlipSignedUrl ? (o.paymentSlipSignedUrl.toLowerCase().includes(".pdf") ? `<div style="margin-top:0.75rem"><a href="${o.paymentSlipSignedUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">View Payment Slip (PDF)</a></div>` : `<div style="margin-top:0.75rem"><a href="${o.paymentSlipSignedUrl}" target="_blank" rel="noopener noreferrer"><img src="${o.paymentSlipSignedUrl}" alt="Payment slip" style="max-height:180px;border-radius:0.75rem;border:1px solid var(--border)" /></a></div>`) : (o.paymentSlipDataUrl ? `<p style="font-size:0.75rem;color:var(--text-muted)">Private slip link unavailable. Refresh and try again.</p>` : "")}
               ${o.courierTrackingId ? `<div style="margin-top:0.65rem;font-size:0.8rem;color:#10b981">Courier: <strong>${o.courierName}</strong> • ID: <code>${o.courierTrackingId}</code></div>` : ""}
 
               ${
