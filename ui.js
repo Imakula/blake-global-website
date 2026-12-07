@@ -7,7 +7,40 @@ window.BlakeUI = (function () {
     const saved = localStorage.getItem("blake_theme") || "dark";
     document.documentElement.classList.toggle("dark", saved === "dark");
     ensurePageLoader();
+    initSeasonalEffects();
     initPageTransitions();
+  }
+
+  function initSeasonalEffects() {
+    const month = new Date().getMonth(); // Browser-local month: January = 0
+    const seasons = {
+      0: { name: "new-year", symbols: ["✨", "✦", "⭐"], count: 18 },
+      1: { name: "valentines", symbols: ["♥", "♡", "💗"], count: 16 },
+      3: { name: "avurudu", symbols: ["🌼", "🌸", "✿", "🌺"], count: 22 },
+      4: { name: "vesak", symbols: ["🏮", "✨", "✦"], count: 16 },
+      9: { name: "deepavali", symbols: ["🪔", "✨", "✦"], count: 16 },
+      10: { name: "deepavali", symbols: ["🪔", "✨", "✦"], count: 16 },
+      11: { name: "christmas", symbols: ["❄", "❅", "❆", "✧"], count: 24 }
+    };
+    const season = seasons[month];
+    if (!season || document.getElementById("seasonal-effects")) return;
+
+    const layer = document.createElement("div");
+    layer.id = "seasonal-effects";
+    layer.className = "seasonal-effects seasonal-" + season.name;
+    layer.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < season.count; i++) {
+      const particle = document.createElement("span");
+      particle.className = "seasonal-particle";
+      particle.textContent = season.symbols[i % season.symbols.length];
+      particle.style.left = (Math.random() * 100).toFixed(2) + "%";
+      particle.style.animationDuration = (9 + Math.random() * 12).toFixed(2) + "s";
+      particle.style.animationDelay = (-Math.random() * 18).toFixed(2) + "s";
+      particle.style.setProperty("--drift", ((Math.random() - 0.5) * 150).toFixed(0) + "px");
+      particle.style.fontSize = (12 + Math.random() * 13).toFixed(0) + "px";
+      layer.appendChild(particle);
+    }
+    document.body.appendChild(layer);
   }
 
   function ensurePageLoader() {
