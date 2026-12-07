@@ -174,12 +174,23 @@
             </div>`;
           document.getElementById("ticket-form").addEventListener("submit", async (e) => {
             e.preventDefault();
-            await window.BlakeStore.createTicketAsync({
+            const form = e.currentTarget;
+            const submitButton = form.querySelector('button[type="submit"]');
+            const originalLabel = submitButton.textContent;
+            submitButton.disabled = true;
+            submitButton.textContent = "Submitting...";
+            const result = await window.BlakeStore.createTicketAsync({
               category: document.getElementById("t-cat").value,
               subject: document.getElementById("t-subj").value,
               message: document.getElementById("t-msg").value
             });
-            window.BlakeUI.showToast("Support ticket opened!");
+            submitButton.disabled = false;
+            submitButton.textContent = originalLabel;
+            if (result?.error) {
+              window.BlakeUI.showToast(result.error, "error");
+              return;
+            }
+            window.BlakeUI.showToast("Support ticket submitted successfully!");
             render();
           });
         } else {
