@@ -26,6 +26,7 @@
 
       let paymentMethod = "bank_transfer";
       let slipDataUrl = "";
+      let isSubmittingOrder = false;
 
       function render() {
         const root = document.getElementById("checkout-root");
@@ -127,7 +128,7 @@
                         <div class="grid-2" style="gap:0.65rem;margin-top:0.25rem">
                           <div>
                             <label style="font-size:0.72rem;font-weight:700;display:block;margin-bottom:4px">Upload Payment Slip *</label>
-                            <input id="c-slip" type="file" accept="image/*" class="input" style="padding:0.4rem" />
+                            <input id="c-slip" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" class="input" style="padding:0.4rem" />
                             <div id="slip-status" style="font-size:0.72rem;color:#10b981;margin-top:4px">${slipDataUrl ? "Slip attached ✓" : ""}</div>
                           </div>
                           <div>
@@ -201,6 +202,7 @@
 
         document.getElementById("checkout-form").addEventListener("submit", async (e) => {
           e.preventDefault();
+          if (isSubmittingOrder) return;
           // Clear previous error indicators
           document.querySelectorAll(".field-invalid").forEach((el) => el.classList.remove("field-invalid"));
           document.querySelectorAll(".field-error-msg").forEach((el) => el.remove());
@@ -246,6 +248,14 @@
             return;
           }
 
+          const submitButton = document.querySelector('#checkout-form button[type="submit"]');
+          const originalSubmitLabel = submitButton?.textContent || "Place Order";
+          isSubmittingOrder = true;
+          if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = "Placing order securely...";
+          }
+
           const res = await window.BlakeStore.createOrderAsync({
             customerName: document.getElementById("c-name").value,
             phone: document.getElementById("c-phone").value,
@@ -253,10 +263,15 @@
             city: document.getElementById("c-city").value,
             notes: document.getElementById("c-notes").value,
             paymentMethod,
-            paymentSlipDataUrl: slipDataUrl,
+            paymentSlipDataUrl: paymentMethod === "bank_transfer" ? slipDataUrl : "",
             bankReference: document.getElementById("c-ref")?.value || ""
           });
           if (res.error) {
+            isSubmittingOrder = false;
+            if (submitButton) {
+              submitButton.disabled = false;
+              submitButton.textContent = originalSubmitLabel;
+            }
             window.BlakeUI.showToast(res.error, "error");
             return;
           }
