@@ -413,21 +413,20 @@ window.BlakeStore = (function () {
   function getAnalytics() {
     const db = getDb();
     const prodMap = new Map(db.products.map((p) => [p.id, p]));
-    const validOrders = db.orders.filter((o) => o.status !== "rejected");
+    const paidStatuses = new Set(["approved", "dispatched", "delivered"]);
+    const validOrders = db.orders.filter((o) => paidStatuses.has(o.status));
     const rejectedOrders = db.orders.filter((o) => o.status === "rejected");
 
     const calcProfit = (o) =>
       o.items.reduce((s, it) => {
-        const pr = prodMap.get(it.productId);
-        const cost = pr ? pr.costPrice : it.unitCost;
-        return s + (it.unitPrice - cost) * it.quantity;
+        const cost = Number(it.unitCost || 0);
+        return s + (Number(it.unitPrice || 0) - cost) * Number(it.quantity || 0);
       }, 0);
 
     const calcCost = (o) =>
       o.items.reduce((s, it) => {
-        const pr = prodMap.get(it.productId);
-        const cost = pr ? pr.costPrice : it.unitCost;
-        return s + cost * it.quantity;
+        const cost = Number(it.unitCost || 0);
+        return s + cost * Number(it.quantity || 0);
       }, 0);
 
     const totalRevenue = validOrders.reduce((s, o) => s + o.totalAmount, 0);
@@ -478,7 +477,7 @@ window.BlakeStore = (function () {
           if (it.productId === p.id) {
             unitsSold += it.quantity;
             revenue += it.lineTotal;
-            cost += p.costPrice * it.quantity;
+            cost += Number(it.unitCost || 0) * Number(it.quantity || 0);
           }
         }
       }
@@ -501,7 +500,7 @@ window.BlakeStore = (function () {
       return {
         ...u,
         orderCount: uo.length,
-        totalSpent: uo.filter((o) => o.status !== "rejected").reduce((s, o) => s + o.totalAmount, 0)
+        totalSpent: uo.filter((o) => paidStatuses.has(o.status)).reduce((s, o) => s + o.totalAmount, 0)
       };
     });
 
@@ -610,7 +609,7 @@ window.BlakeStore = (function () {
 
   async function syncAdminData(sb, db) {
     // Admin-only datasets are fetched only after a signed-in allowlisted account requests them.
-    const [ordersResult,ticketsResult,notificationsResult,profilesResult] = await Promise.all([
+    const [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult] = await Promise.all([
       sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .order("created_at",{ascending:false}).limit(100),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
@@ -618,9 +617,19 @@ window.BlakeStore = (function () {
       sb.from("notifications").select("id,user_email,title,message,link,is_read,created_at")
         .order("created_at",{ascending:false}).limit(100),
       sb.from("profiles").select("id,email,full_name,phone,default_address,registered_at,last_login_at")
-        .order("last_login_at",{ascending:false}).limit(100)
+        .order("last_login_at",{ascending:false}).limit(100),
+      sb.from("products").select("id,cost_price,stock_incoming,stock_quantity,selling_price")
+        .order("sort_order",{ascending:true})
     ]);
-    for (const result of [ordersResult,ticketsResult,notificationsResult,profilesResult]) if(result.error) throw result.error;
+    for (const result of [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult]) if(result.error) throw result.error;
+    const adminProductMap = new Map((adminProductsResult.data || []).map(p=>[p.id,p]));
+    db.products = db.products.map(p=>{
+      const adminProduct=adminProductMap.get(p.id);
+      return adminProduct ? {...p,costPrice:Number(adminProduct.cost_price || 0),
+        stockIncoming:Number(adminProduct.stock_incoming || 0),
+        stockQuantity:Number(adminProduct.stock_quantity || 0),
+        sellingPrice:Number(adminProduct.selling_price || p.sellingPrice || 0)} : p;
+    });
     db.orders=(ordersResult.data || []).map(mapOrderRow);
     const slipOrders=db.orders.filter(order=>order.paymentSlipDataUrl);
     if(slipOrders.length) {
