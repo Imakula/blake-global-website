@@ -1330,3 +1330,35 @@ table { max-width: 100%; }
     white-space: normal;
   }
 }
+
+
+/* ===== Admin stock & order alert mobile dropdown fix ===== */
+@media (max-width: 640px) {
+  #adm-notif-dropdown {
+    position: fixed !important;
+    top: calc(env(safe-area-inset-top, 0px) + 72px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 96px);
+    overflow: hidden;
+    z-index: 130 !important;
+    border-radius: 1rem;
+    padding: 0.9rem !important;
+    box-sizing: border-box;
+  }
+
+  #adm-notif-dropdown > div:last-child {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 184px) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #adm-notif-dropdown,
+  #adm-notif-dropdown * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
