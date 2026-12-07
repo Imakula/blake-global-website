@@ -693,6 +693,29 @@ revoke all on function public.place_order(text, text, text, text, text, text, te
 grant execute on function public.place_order(text, text, text, text, text, text, text, text, jsonb)
   to authenticated;
 
+
+-- ---------------------------------------------------------------------------
+-- Prevent administrator accounts from placing customer orders.
+-- ---------------------------------------------------------------------------
+create or replace function public.block_admin_customer_orders()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if (select public.is_blake_admin()) then
+    raise exception 'Admin accounts are not allowed to place orders.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists block_admin_customer_orders on public.orders;
+create trigger block_admin_customer_orders
+before insert on public.orders
+for each row execute function public.block_admin_customer_orders();
+
 -- ---------------------------------------------------------------------------
 -- Private payment slip storage. Customers can upload only to their own folder;
 -- only the owner and admins can read objects.
