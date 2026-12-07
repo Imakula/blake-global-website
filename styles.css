@@ -1294,3 +1294,34 @@ table { max-width: 100%; }
   .glass-panel { max-width: 100%; }
   main.container h1 { font-size: 1.55rem !important; }
 }
+
+
+/* ===== Mobile notification dropdown visibility fix ===== */
+@media (max-width: 640px) {
+  #notif-dropdown {
+    position: fixed !important;
+    top: calc(env(safe-area-inset-top, 0px) + 68px) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 88px);
+    overflow: hidden;
+    z-index: 110 !important;
+    border-radius: 1rem;
+    padding: 0.9rem !important;
+  }
+
+  #notif-dropdown > div:last-child {
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 170px) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #notif-dropdown .notif-row {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
