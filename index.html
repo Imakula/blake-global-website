@@ -207,11 +207,9 @@
       window.addEventListener("load", async () => {
         window.initBlakeHero3D("hero-3d-canvas");
         const sbUser = await window.BlakeStore.syncSupabaseSession();
-        const synced = await window.BlakeStore.syncFromSupabase();
-        if (sbUser || synced) {
-          window.BlakeUI.renderHeaderFooter();
-          renderProducts();
-        }
+        const synced = await window.BlakeStore.syncPublicCatalog();
+        if (sbUser || synced) window.BlakeUI.renderHeaderFooter();
+        if (synced) renderProducts();
         window.BlakeUI.observe3DReveals();
       });
 
