@@ -86,6 +86,9 @@ window.BlakeStore = (function () {
   }
 
   function addToCart(product, qty) {
+    if (isAdminLoggedIn()) {
+      return { error: "Admin accounts are not allowed to add products to the cart or place orders. Please use a customer account." };
+    }
     if (!product || product.stockQuantity <= 0) {
       return { error: "Out of Stock: This medicine is currently unavailable." };
     }
