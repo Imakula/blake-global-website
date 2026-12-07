@@ -543,7 +543,7 @@
                 <div>
                   <label for="s-bank" style="font-size:0.75rem;font-weight:700">Sri Lankan Bank</label>
                   <select id="s-bank" class="input" required>
-                    ${(window.BLAKE_DATA.SRI_LANKA_BANKS || []).map((bank) => `<option value="${bank.name}" ${settings.bankName === bank.name ? "selected" : ""}>${bank.name}</option>`).join("")}
+                    ${(window.BLAKE_DATA.SRI_LANKA_BANKS || []).map((bank) => '<option value="' + bank.name + '" ' + (settings.bankName === bank.name ? 'selected' : '') + '>' + bank.name + '</option>').join("")}
                   </select>
                   <div id="s-bank-preview" style="display:flex;align-items:center;gap:0.65rem;margin-top:0.6rem;min-height:46px">
                     <img src="${(window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === settings.bankName)?.logo || ""}" alt="" style="max-width:150px;max-height:42px;object-fit:contain" />
@@ -560,7 +560,7 @@
           bankSelect.addEventListener("change", () => {
             const selected = (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === bankSelect.value);
             const preview = document.getElementById("s-bank-preview");
-            preview.innerHTML = selected ? `<img src="${selected.logo}" alt="${selected.name} official logo" style="max-width:150px;max-height:42px;object-fit:contain" /><span style="font-size:0.75rem;color:var(--text-muted)">${selected.name}</span>` : "";
+            preview.innerHTML = selected ? '<img src="' + selected.logo + '" alt="' + selected.name + ' official logo" style="max-width:150px;max-height:42px;object-fit:contain" /><span style="font-size:0.75rem;color:var(--text-muted)">' + selected.name + '</span>' : "";
           });
           document.getElementById("settings-form").addEventListener("submit", async (e) => {
             e.preventDefault();
