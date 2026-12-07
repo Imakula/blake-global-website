@@ -622,6 +622,12 @@ window.BlakeStore = (function () {
     ]);
     for (const result of [ordersResult,ticketsResult,notificationsResult,profilesResult]) if(result.error) throw result.error;
     db.orders=(ordersResult.data || []).map(mapOrderRow);
+    await Promise.all(db.orders.map(async order => {
+      const path=order.paymentSlipDataUrl;
+      if(!path) return;
+      const {data,error}=await sb.storage.from("payment-slips").createSignedUrl(path,600);
+      order.paymentSlipSignedUrl=error ? "" : (data?.signedUrl || "");
+    }));
     db.tickets=(ticketsResult.data || []).map(t=>({
       id:t.id,ticketNumber:t.ticket_number,userEmail:t.user_email,subject:t.subject,category:t.category,
       orderNumber:t.order_number || "",priority:t.priority,status:t.status,createdAt:t.created_at,updatedAt:t.updated_at,
