@@ -34,6 +34,7 @@ window.BlakeUI = (function () {
       particle.className = "seasonal-particle";
       particle.textContent = season.symbols[i % season.symbols.length];
       particle.style.left = (Math.random() * 100).toFixed(2) + "%";
+      particle.style.top = (-8 + Math.random() * 18).toFixed(2) + "vh";
       particle.style.animationDuration = (9 + Math.random() * 12).toFixed(2) + "s";
       particle.style.animationDelay = (-Math.random() * 18).toFixed(2) + "s";
       particle.style.setProperty("--drift", ((Math.random() - 0.5) * 150).toFixed(0) + "px");
