@@ -396,7 +396,7 @@ returns table (order_id uuid, order_number text, status text)
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $admin_fn$
 declare
   v_order public.orders%rowtype;
   v_changed boolean;
@@ -476,7 +476,7 @@ begin
 
   return query select v_order.id,v_order.order_number,p_status;
 end;
-$;
+$admin_fn$;
 
 revoke all on function public.admin_update_order(uuid,text,text,text,text) from public, anon;
 grant execute on function public.admin_update_order(uuid,text,text,text,text) to authenticated;
