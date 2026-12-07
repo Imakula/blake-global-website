@@ -387,7 +387,7 @@
                   .map(([fid, flbl]) => `<button type="button" class="btn ${orderFilter === fid ? "btn-primary" : "btn-outline"} ord-filter-btn" data-f="${fid}" style="font-size:0.76rem;padding:0.45rem 0.85rem">${flbl}</button>`)
                   .join("")}
               </div>
-              <button type="button" id="adm-export-orders" class="btn btn-emerald">⬇ Export Excel (CSV)</button>
+              <button type="button" id="adm-export-orders" class="btn btn-emerald btn-export-orders">⬇ Export Excel (CSV)</button>
             </div>
           ` + (filteredOrders.length
             ? filteredOrders
