@@ -277,19 +277,19 @@ window.BLAKE_DATA = {
     { name: "Amana Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/Amana-Bank-logo.png" },
     { name: "Hatton National Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/hatton-national-bank-logo.png" },
     { name: "National Savings Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/NSB-logo.png" },
-    { name: "Nations Trust Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/nations-trust-bank-logo.png" },
+    { name: "Nations Trust Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/ntb-logo.png" },
     { name: "People's Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/peoples-bank-logo.png" },
-    { name: "Sanasa Development Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/sanasa-development-bank-logo.png" },
-    { name: "Regional Development Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/regional-development-bank-logo.png" },
+    { name: "Sanasa Development Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/sdb-logo.png" },
+    { name: "Regional Development Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/rdb-logo.jpg" },
     { name: "Sampath Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/Sampath-Bank-Logo.png" },
     { name: "Seylan Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/Seylan-logo.jpg" },
     { name: "Public Bank Berhad", logo: "https://apbsl.com/images/partner-banks/bank-logos/public-bank-logo.JPG" },
-    { name: "State Mortgage & Investment Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/state-mortgage-investment-bank-logo.png" },
-    { name: "Standard Chartered Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/standard-chartered-bank-logo.png" },
+    { name: "State Mortgage & Investment Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/smib-logo.png" },
+    { name: "Standard Chartered Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/standered-charted-logo.png" },
     { name: "State Bank of India", logo: "https://apbsl.com/images/partner-banks/bank-logos/sbi-logo.png" },
-    { name: "Housing Development Finance Corporation Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/hdfc-bank-logo.png" },
+    { name: "Housing Development Finance Corporation Bank", logo: "https://apbsl.com/images/partner-banks/bank-logos/hdfc-logo.png" },
     { name: "HSBC", logo: "https://apbsl.com/images/partner-banks/bank-logos/hong-kong-shanghai-banking-logo.jpg" },
-    { name: "Pan Asia Banking Corporation PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/pan-asia-bank-logo.png" }
+    { name: "Pan Asia Banking Corporation PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/pan-asia-banking-logo.png" }
   ],
 
   DEFAULT_SETTINGS: {
