@@ -890,6 +890,8 @@ window.BlakeStore = (function () {
     return saved;
   }
 
+  const ADMIN_ALERTS_DISMISSED_KEY = "blake_admin_alerts_dismissed_v1";
+
   function getAdminAlerts() {
     const db = getDb();
     const alerts = [];
@@ -928,7 +930,33 @@ window.BlakeStore = (function () {
         message: "Customers are waiting for support responses."
       });
     }
-    return alerts;
+    // Keep dismissals only while that exact alert remains active. If an alert
+    // disappears and later returns, it will be shown again.
+    try {
+      const activeKeys = new Set(alerts.map((alert) => alert.id + "::" + alert.message));
+      const dismissed = JSON.parse(localStorage.getItem(ADMIN_ALERTS_DISMISSED_KEY) || "[]");
+      const stillDismissed = dismissed.filter((key) => activeKeys.has(key));
+      if (stillDismissed.length !== dismissed.length) {
+        localStorage.setItem(ADMIN_ALERTS_DISMISSED_KEY, JSON.stringify(stillDismissed));
+      }
+      return alerts.filter((alert) => !stillDismissed.includes(alert.id + "::" + alert.message));
+    } catch {
+      return alerts;
+    }
+  }
+
+  function dismissAdminAlerts(alertsToDismiss) {
+    const current = Array.isArray(alertsToDismiss) ? alertsToDismiss : [];
+    try {
+      const dismissed = new Set(JSON.parse(localStorage.getItem(ADMIN_ALERTS_DISMISSED_KEY) || "[]"));
+      current.forEach((alert) => {
+        if (alert && alert.id) dismissed.add(alert.id + "::" + String(alert.message || ""));
+      });
+      localStorage.setItem(ADMIN_ALERTS_DISMISSED_KEY, JSON.stringify(Array.from(dismissed)));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   return {
@@ -965,6 +993,7 @@ window.BlakeStore = (function () {
     markNotificationsReadAsync,
     saveSettingsAsync,
     getAdminAlerts,
+    dismissAdminAlerts,
     isAdminLoggedIn,
     logoutAdmin,
     getAnalytics
