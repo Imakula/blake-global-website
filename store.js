@@ -622,6 +622,31 @@ window.BlakeStore = (function () {
         .order("sort_order",{ascending:true})
     ]);
     for (const result of [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult]) if(result.error) throw result.error;
+
+    // Fetch order lines explicitly as well as through the nested relationship.
+    // This avoids silently rendering an empty products list when PostgREST's
+    // embedded relationship is not included in the returned order payload.
+    const orderIds = (ordersResult.data || []).map(order => order.id);
+    let orderItems = [];
+    if (orderIds.length) {
+      const { data, error } = await sb.from("order_items")
+        .select("id,order_id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit")
+        .in("order_id", orderIds);
+      if (error) throw error;
+      orderItems = data || [];
+    }
+    const itemsByOrder = new Map();
+    for (const item of orderItems) {
+      const list = itemsByOrder.get(item.order_id) || [];
+      list.push({
+        productId:item.product_id, productName:item.product_name, sku:item.sku,
+        quantity:Number(item.quantity), unitPrice:Number(item.unit_price),
+        unitCost:Number(item.unit_cost), lineTotal:Number(item.line_total),
+        lineProfit:Number(item.line_profit)
+      });
+      itemsByOrder.set(item.order_id, list);
+    }
+
     const adminProductMap = new Map((adminProductsResult.data || []).map(p=>[p.id,p]));
     db.products = db.products.map(p=>{
       const adminProduct=adminProductMap.get(p.id);
@@ -630,7 +655,12 @@ window.BlakeStore = (function () {
         stockQuantity:Number(adminProduct.stock_quantity || 0),
         sellingPrice:Number(adminProduct.selling_price || p.sellingPrice || 0)} : p;
     });
-    db.orders=(ordersResult.data || []).map(mapOrderRow);
+    db.orders=(ordersResult.data || []).map(row => {
+      const order = mapOrderRow(row);
+      const explicitItems = itemsByOrder.get(row.id) || [];
+      if (explicitItems.length) order.items = explicitItems;
+      return order;
+    });
     const slipOrders=db.orders.filter(order=>order.paymentSlipDataUrl);
     if(slipOrders.length) {
       const {data,error}=await sb.storage.from("payment-slips")
