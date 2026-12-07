@@ -741,7 +741,14 @@ window.BlakeStore = (function () {
       };
       const db=getDb(); db.orders.unshift(order); saveDb(db);
       clearCart();
-      await syncFromSupabase();
+
+      // The RPC has already committed the order. A later refresh failure must
+      // never report checkout as failed or encourage the customer to submit twice.
+      try {
+        await syncFromSupabase();
+      } catch (syncError) {
+        console.warn("Order was placed, but the follow-up data refresh failed:", syncError);
+      }
       return {order};
     } catch(error) {
       console.error("Blake Global order creation failed:",error);
