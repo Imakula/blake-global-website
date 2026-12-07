@@ -866,34 +866,46 @@ window.BlakeStore = (function () {
   }
 
   async function replyTicketAsync(ticketId, payload) {
-    const t = replyTicket(ticketId, payload);
     const sb = getSupabaseClient();
-    if (sb && t) {
+    if (!sb) return { error: "Secure support-ticket service is unavailable. Please try again." };
+    if (payload.senderRole === "admin") {
+      const message = String(payload.message || "").trim();
+      if (!message) return { error: "Please enter a reply before sending." };
       try {
-        if (payload.message?.trim()) {
-          await sb.from("ticket_messages").insert({
-            ticket_id: ticketId,
-            sender_role: payload.senderRole,
-            sender_email: payload.senderEmail,
-            message: payload.message.trim()
-          });
-        }
-        await sb
-          .from("support_tickets")
-          .update({ status: t.status, updated_at: new Date().toISOString() })
-          .eq("id", ticketId);
-        if (payload.senderRole === "admin") {
-          await sb.from("notifications").insert({
-            user_email: t.userEmail,
-            title: "Support Reply on " + t.ticketNumber,
-            message: (payload.message || "Ticket status updated.").slice(0, 120),
-            type: "ticket_reply",
-            link: "dashboard.html?tab=tickets"
-          });
-        }
-      } catch {}
+        const { data, error } = await sb.rpc("admin_reply_ticket", {
+          p_ticket_id: ticketId,
+          p_message: message
+        });
+        if (error) throw error;
+        await syncFromSupabase();
+        const updated = getDb().tickets.find(ticket => ticket.id === ticketId);
+        return { ticket: updated || (Array.isArray(data) ? data[0] : data) };
+      } catch (error) {
+        console.error("Blake Global support reply failed:", error);
+        return { error: error.message || "Could not send the support reply. Please try again." };
+      }
     }
-    return t;
+
+    const localTicket = replyTicket(ticketId, payload);
+    if (!localTicket) return { error: "Support ticket was not found." };
+    try {
+      const { error } = await sb.from("ticket_messages").insert({
+        ticket_id: ticketId,
+        sender_role: payload.senderRole,
+        sender_email: payload.senderEmail,
+        message: String(payload.message || "").trim()
+      });
+      if (error) throw error;
+      const { error: updateError } = await sb.from("support_tickets")
+        .update({ status: localTicket.status, updated_at: new Date().toISOString() })
+        .eq("id", ticketId);
+      if (updateError) throw updateError;
+      await syncFromSupabase();
+      return { ticket: getDb().tickets.find(ticket => ticket.id === ticketId) || localTicket };
+    } catch (error) {
+      console.error("Blake Global customer ticket reply failed:", error);
+      return { error: error.message || "Could not send your message. Please try again." };
+    }
   }
 
   async function markNotificationsReadAsync(id) {
