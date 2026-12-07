@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blake Global (PVT) LTD | UK-Manufactured VitaBlake Supplements</title>
+  <link rel="icon" href="favicon.ico" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <!-- HERO SECTION -->
+    <section id="home" class="hero-section bg-grid-pattern">
+      <div class="container hero-grid">
+        <div>
+          <span class="pill pill-blue hero-anim hero-delay-1">✨ Official UK-Manufactured VitaBlake Portfolio • Sri Lanka</span>
+          <div class="hero-title-row hero-anim hero-delay-2">
+            <h1 class="hero-title" style="margin:0.4rem 0;flex:1;min-width:250px">
+              Science-Driven <span class="gradient-text">UK Nutrition</span> for Sri Lanka.
+            </h1>
+            <!-- Crossed Waving UK & Sri Lanka Flags -->
+            <div class="crossed-flags-badge" title="United Kingdom &amp; Sri Lanka Partnership">
+              <span class="flag-pole flag-pole-left" aria-hidden="true"></span>
+              <span class="flag-pole flag-pole-right" aria-hidden="true"></span>
+              <!-- UK Union Jack SVG -->
+              <svg class="flag-uk-wave" width="44" height="28" viewBox="0 0 60 36" style="border-radius:4px;border:1px solid rgba(255,255,255,0.35)">
+                <clipPath id="ukc"><rect width="60" height="36" rx="4"/></clipPath>
+                <g clip-path="url(#ukc)">
+                  <rect width="60" height="36" fill="#012169"/>
+                  <path d="M0,0 L60,36 M60,0 L0,36" stroke="#fff" stroke-width="6"/>
+                  <path d="M0,0 L60,36 M60,0 L0,36" stroke="#C8102E" stroke-width="3.2"/>
+                  <path d="M30,0 V36 M0,18 H60" stroke="#fff" stroke-width="10"/>
+                  <path d="M30,0 V36 M0,18 H60" stroke="#C8102E" stroke-width="6"/>
+                </g>
+              </svg>
+              <!-- Sri Lanka Flag SVG -->
+              <svg class="flag-lk-wave" width="44" height="28" viewBox="0 0 60 36" style="border-radius:4px;border:1px solid rgba(255,255,255,0.35)">
+                <rect width="60" height="36" rx="4" fill="#FFBE29"/>
+                <rect x="2.5" y="2.5" width="7.5" height="31" fill="#00534E"/>
+                <rect x="10" y="2.5" width="7.5" height="31" fill="#EB7400"/>
+                <rect x="20" y="2.5" width="37.5" height="31" fill="#8D153A"/>
+                <circle cx="38.5" cy="18" r="6.5" fill="#FFBE29" opacity="0.92"/>
+                <path d="M35 20 L38 14 L42 16 L41 21 Z" fill="#8D153A"/>
+              </svg>
+            </div>
+          </div>
+          <p class="hero-anim hero-delay-3" style="color:var(--text-muted);line-height:1.7;max-width:540px;font-size:0.98rem">
+            Blake Global (PVT) LTD brings MHRA &amp; GMP certified UK-manufactured vitamins and nutraceutical supplements directly to your doorstep — backed by transparent verification, courier tracking, and dedicated support.
+          </p>
+          <div class="hero-anim hero-delay-4" style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:1.5rem">
+            <a href="#products" class="btn btn-primary" style="padding:0.85rem 1.4rem">Shop VitaBlake Range →</a>
+            <a href="dashboard.html" class="btn btn-outline" style="padding:0.85rem 1.4rem">📦 Track My Package</a>
+          </div>
+          <div class="grid-3 hero-anim hero-delay-4" style="margin-top:1.75rem;max-width:480px">
+            <div class="glass-panel" style="border-radius:1rem;padding:0.75rem">
+              <div style="font-size:0.7rem;color:var(--text-muted)">Origin</div>
+              <strong style="font-size:0.82rem">United Kingdom</strong>
+            </div>
+            <div class="glass-panel" style="border-radius:1rem;padding:0.75rem">
+              <div style="font-size:0.7rem;color:var(--text-muted)">Standards</div>
+              <strong style="font-size:0.82rem">MHRA &amp; GMP</strong>
+            </div>
+            <div class="glass-panel" style="border-radius:1rem;padding:0.75rem">
+              <div style="font-size:0.7rem;color:var(--text-muted)">Delivery</div>
+              <strong style="font-size:0.82rem">Islandwide LK</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-3d-box glass-panel hero-anim hero-delay-2">
+          <canvas id="hero-3d-canvas"></canvas>
+          <div id="hero-featured-card" class="glass-panel" style="position:absolute;bottom:14px;left:14px;right:14px;border-radius:1rem;padding:0.7rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;transition:opacity 0.45s ease,transform 0.45s ease">
+            <div style="display:flex;align-items:center;gap:0.75rem;min-width:0">
+              <img id="hero-feat-img" src="DailyMax.webp" alt="DailyMax" style="width:44px;height:44px;border-radius:0.6rem;background:#fff;object-fit:contain;padding:2px" />
+              <div style="min-width:0">
+                <div id="hero-feat-title" style="font-size:0.78rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Featured #1: VitaBlake DailyMax Multivitamin</div>
+                <div id="hero-feat-sub" style="font-size:0.72rem;color:#10b981;font-weight:700">90 capsules • Rs. 6,980.00</div>
+              </div>
+            </div>
+            <a id="hero-feat-link" href="product.html?slug=vitablake-dailymax-multivitamin" class="btn btn-primary" style="padding:0.45rem 0.85rem;font-size:0.75rem;flex-shrink:0">Explore</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION DIVIDER -->
+    <div class="section-divider reveal-3d"><span class="section-divider-badge">01 • UK Formulated Portfolio</span></div>
+
+    <!-- PRODUCTS SECTION -->
+    <section id="products" class="section-band">
+      <div class="container">
+        <div class="reveal-3d" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:1rem;margin-bottom:1.5rem">
+          <div>
+            <span style="font-size:0.75rem;font-weight:800;color:#3b82f6;text-transform:uppercase;letter-spacing:0.08em">UK Formulated Portfolio</span>
+            <h2 style="margin:0.25rem 0 0;font-size:2rem;font-weight:900">Featured VitaBlake Products</h2>
+            <p style="margin:0.4rem 0 0;font-size:0.88rem;color:var(--text-muted)">
+              Starting with Multivitamins, Liver Health, VitaBlake Omega 3, and VitaBlake Royal Bee.
+            </p>
+          </div>
+          <input id="product-search" class="input" type="text" placeholder="🔍 Search medicines or SKU..." style="max-width:270px" />
+        </div>
+
+        <div id="category-pills" class="reveal-3d" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:2rem"></div>
+        <div id="products-grid" class="products-grid"></div>
+      </div>
+    </section>
+
+    <!-- SECTION DIVIDER -->
+    <div class="section-divider reveal-3d"><span class="section-divider-badge">02 • Quality &amp; Standards</span></div>
+
+    <!-- WHY BLAKE GLOBAL -->
+    <section id="why" class="section-band section-band-alt">
+      <div class="container">
+        <div class="reveal-3d" style="text-align:center;max-width:620px;margin:0 auto 2.5rem">
+          <span style="font-size:0.75rem;font-weight:800;color:#10b981;text-transform:uppercase;letter-spacing:0.08em">Why Choose Us</span>
+          <h2 style="margin:0.25rem 0;font-size:2rem;font-weight:900">Why Blake Global?</h2>
+          <p style="font-size:0.9rem;color:var(--text-muted)">World-class UK health, wellness, and nutraceutical products delivered with complete transparency.</p>
+        </div>
+        <div id="why-grid" class="grid-3 reveal-3d"></div>
+      </div>
+    </section>
+
+    <!-- SECTION DIVIDER -->
+    <div class="section-divider reveal-3d" style="margin-top:2rem"><span class="section-divider-badge">03 • UK Heritage &amp; Mission</span></div>
+
+    <!-- MISSION & MOTHER COMPANY -->
+    <section id="about" class="section-band">
+      <div class="container grid-2 reveal-3d" style="align-items:center">
+        <div>
+          <span class="pill pill-blue">🌍 Blake Global Holdings Ltd (UK) → Sri Lanka</span>
+          <h2 style="font-size:2rem;font-weight:900;margin:0.75rem 0">Our Mission, Vision &amp; UK Heritage</h2>
+          <p style="font-size:0.9rem;color:var(--text-muted);line-height:1.7">
+            Blake Global Holdings Ltd is a UK-based health and wellness company specialising in the development, manufacturing, and export of premium vitamins and nutraceutical products under strict UK and EU regulatory standards.
+          </p>
+          <div class="grid-2" style="margin-top:1.25rem">
+            <div class="glass-panel" style="border-radius:1.1rem;padding:1.1rem">
+              <strong style="color:#3b82f6">Our Mission</strong>
+              <p style="font-size:0.8rem;color:var(--text-muted);margin:0.4rem 0 0;line-height:1.5">Deliver safe, UK-manufactured vitamins to Sri Lankan families with transparent sourcing and science-driven formulations.</p>
+            </div>
+            <div class="glass-panel" style="border-radius:1.1rem;padding:1.1rem">
+              <strong style="color:#10b981">Our Vision</strong>
+              <p style="font-size:0.8rem;color:var(--text-muted);margin:0.4rem 0 0;line-height:1.5">Become Sri Lanka's most trusted importer and distributor of premium UK-standard supplements.</p>
+            </div>
+          </div>
+        </div>
+        <div class="glass-panel" style="border-radius:1.75rem;padding:0.75rem;overflow:hidden">
+          <img src="All_Product.webp" alt="VitaBlake Complete UK Supplement Lineup" style="width:100%;border-radius:1.25rem;display:block;transition:transform 0.5s ease" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION DIVIDER -->
+    <div class="section-divider reveal-3d" style="margin-bottom:2rem"><span class="section-divider-badge">04 • Direct Support &amp; Contact</span></div>
+
+    <!-- SUPPORT / CONTACT CTA -->
+    <section id="contact" class="container reveal-3d" style="padding-bottom:2rem">
+      <div class="glass-panel" style="border-radius:1.75rem;padding:2rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1.5rem">
+        <div style="max-width:600px">
+          <h2 style="margin:0;font-size:1.5rem;font-weight:900">Contact &amp; Support — Blake Global (PVT) LTD</h2>
+          <p style="margin:0.5rem 0 0;font-size:0.88rem;color:var(--text-muted)">
+            Open a Support Ticket directly from your Google account or reach our Sri Lanka team at <strong>sales@blakegloballtd.com</strong> • WhatsApp: <a href="https://wa.me/94706074840" target="_blank" style="color:#10b981;font-weight:800">070 607 4840</a>.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+          <a href="https://wa.me/94706074840" target="_blank" class="btn btn-emerald">
+            <span class="btn-icon-anim">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.03 2a9.94 9.94 0 0 0-8.49 15.13L2 22l5.02-1.49A9.95 9.95 0 1 0 12.03 2zm5.77 14.12c-.24.68-1.4 1.3-1.94 1.38-.5.08-1.13.11-1.83-.11-.42-.13-.96-.31-1.66-.61-2.92-1.26-4.82-4.2-4.96-4.39-.14-.19-1.18-1.57-1.18-3s.75-2.12 1.01-2.41c.26-.29.58-.36.77-.36h.56c.18 0 .42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.26.1 1.68.79 1.97.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z"/></svg>
+            </span>
+            WhatsApp 070 607 4840
+          </a>
+          <a href="support.html" class="btn btn-primary">
+            <span class="btn-icon-anim">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+            </span>
+            Open Support Ticket
+          </a>
+          <a href="dashboard.html" class="btn btn-outline">
+            <span class="btn-icon-anim">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            </span>
+            Go to Dashboard
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="store.js"></script>
+  <script src="hero3d.js"></script>
+  <script src="ui.js"></script>
+  <script>
+    (function () {
+      window.BlakeUI.initTheme();
+      window.BlakeUI.renderHeaderFooter();
+      window.addEventListener("DOMContentLoaded", () => {
+        window.initBlakeHero3D("hero-3d-canvas");
+        window.BlakeUI.observe3DReveals();
+      });
+      window.addEventListener("load", async () => {
+        window.initBlakeHero3D("hero-3d-canvas");
+        const sbUser = await window.BlakeStore.syncSupabaseSession();
+        const synced = await window.BlakeStore.syncFromSupabase();
+        if (sbUser || synced) {
+          window.BlakeUI.renderHeaderFooter();
+          renderProducts();
+        }
+        window.BlakeUI.observe3DReveals();
+      });
+
+      const whyGrid = document.getElementById("why-grid");
+      whyGrid.innerHTML = window.BLAKE_DATA.WHY_US.map(
+        (w) => `
+        <div class="glass-panel" style="border-radius:1.35rem;padding:1.35rem">
+          <div class="pill pill-blue" style="margin-bottom:0.75rem">🛡️ Certified</div>
+          <h3 style="margin:0;font-size:1rem;font-weight:800">${w.title}</h3>
+          <p style="margin:0.5rem 0 0;font-size:0.83rem;color:var(--text-muted);line-height:1.55">${w.desc}</p>
+        </div>`
+      ).join("");
+
+      let selectedCat = "All";
+      let query = "";
+
+      function renderCategories() {
+        const box = document.getElementById("category-pills");
+        box.innerHTML = window.BLAKE_DATA.ORDERED_CATEGORIES.map(
+          (c) => `<button type="button" class="btn ${c === selectedCat ? "btn-primary" : "btn-outline"} cat-pill" data-cat="${c}" style="border-radius:999px;padding:0.45rem 0.95rem;font-size:0.76rem">${c}</button>`
+        ).join("");
+        box.querySelectorAll(".cat-pill").forEach((b) => {
+          b.addEventListener("click", () => {
+            selectedCat = b.dataset.cat;
+            renderCategories();
+            renderProducts();
+          });
+        });
+      }
+
+      function renderProducts() {
+        const products = window.BlakeStore.getProducts();
+        const q = query.trim().toLowerCase();
+        const list = products.filter((p) => {
+          const catOk = selectedCat === "All" || p.category === selectedCat;
+          const qOk = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+
+        const grid = document.getElementById("products-grid");
+        grid.innerHTML = list
+          .map(
+            (p) => `
+          <div class="card-3d-wrap">
+            <div class="product-card glass-panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
+                <span class="pill" style="background:${p.accentColor}22;color:${p.accentColor}">${p.category}</span>
+                <span style="font-size:0.72rem;color:var(--text-muted);font-family:monospace">${p.sku}</span>
+              </div>
+              <a href="product.html?slug=${encodeURIComponent(p.slug)}" class="product-img-box">
+                <img src="${p.imageUrl}" alt="${p.name}" loading="lazy" />
+              </a>
+              <a href="product.html?slug=${encodeURIComponent(p.slug)}">
+                <h3 style="margin:0;font-size:1.05rem;font-weight:800">${p.name}</h3>
+              </a>
+              <p style="margin:0.4rem 0 0.75rem;font-size:0.78rem;color:var(--text-muted);line-height:1.5;flex:1">${p.shortDesc}</p>
+              <div style="border-top:1px solid var(--border);padding-top:0.7rem;display:flex;justify-content:space-between;align-items:flex-end">
+                <div>
+                  <div style="font-size:0.7rem;color:var(--text-muted)">${p.packSize} • ${p.supplyLength}</div>
+                  <div style="font-size:1.15rem;font-weight:900;color:#10b981">${window.BLAKE_DATA.formatLKR(p.sellingPrice)}</div>
+                </div>
+                <span class="pill ${p.stockQuantity > 0 ? "pill-emerald" : "pill-rose"}" style="font-size:0.68rem">${p.stockQuantity > 0 ? "Available" : "Out of Stock"}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.85rem">
+                <a href="product.html?slug=${encodeURIComponent(p.slug)}" class="btn btn-outline" style="font-size:0.75rem;padding:0.55rem">Details ↗</a>
+                <button type="button" class="btn ${p.stockQuantity <= 0 ? "btn-outline" : "btn-primary"} add-cart-btn" data-id="${p.id}" style="font-size:0.75rem;padding:0.55rem">${p.stockQuantity <= 0 ? "Out of Stock" : "🛒 Add"}</button>
+              </div>
+            </div>
+          </div>`
+          )
+          .join("");
+
+        grid.querySelectorAll(".add-cart-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const prod = products.find((x) => x.id === btn.dataset.id);
+            if (prod) window.BlakeUI.handleAddToCart(prod, 1);
+          });
+        });
+        window.BlakeUI.attach3DTilt(".product-card");
+        window.BlakeUI.observe3DReveals();
+      }
+
+      document.getElementById("product-search").addEventListener("input", (e) => {
+        query = e.target.value;
+        renderProducts();
+      });
+
+      renderCategories();
+      renderProducts();
+
+      // Auto-rotate Hero Featured Product every 5 seconds
+      const allProds = window.BlakeStore.getProducts();
+      let featIdx = 0;
+      setInterval(() => {
+        const card = document.getElementById("hero-featured-card");
+        if (!card || !allProds.length) return;
+        featIdx = (featIdx + 1) % allProds.length;
+        const p = allProds[featIdx];
+        card.style.opacity = "0";
+        card.style.transform = "translateY(6px)";
+        setTimeout(() => {
+          document.getElementById("hero-feat-img").src = p.imageUrl;
+          document.getElementById("hero-feat-img").alt = p.name;
+          document.getElementById("hero-feat-title").textContent = `Featured #${featIdx + 1}: ${p.name}`;
+          document.getElementById("hero-feat-sub").textContent = `${p.packSize} • ${window.BLAKE_DATA.formatLKR(p.sellingPrice)}`;
+          document.getElementById("hero-feat-link").href = `product.html?slug=${encodeURIComponent(p.slug)}`;
+          card.style.opacity = "1";
+          card.style.transform = "translateY(0)";
+        }, 420);
+      }, 5000);
+    })();
+  </script>
+</body>
+</html>

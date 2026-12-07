@@ -1,0 +1,955 @@
+// Blake Global Persistent Store (Works offline/cPanel via localStorage + optional Supabase)
+window.BlakeStore = (function () {
+  const DB_KEY = "blake_global_db_v2";
+  const USER_KEY = "blake_global_user_v1";
+  const CART_KEY = "blake_global_cart_v1";
+  const ADMIN_KEY = "blake_global_admin_v1";
+
+  try {
+    localStorage.removeItem("blake_global_db_v1");
+  } catch {}
+
+  function seedDb() {
+    const prods = JSON.parse(JSON.stringify(window.BLAKE_DATA.INITIAL_PRODUCTS));
+    return {
+      products: prods,
+      users: [],
+      orders: [],
+      tickets: [],
+      notifications: [],
+      settings: JSON.parse(JSON.stringify(window.BLAKE_DATA.DEFAULT_SETTINGS))
+    };
+  }
+
+  function getDb() {
+    try {
+      const raw = localStorage.getItem(DB_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    const seeded = seedDb();
+    localStorage.setItem(DB_KEY, JSON.stringify(seeded));
+    return seeded;
+  }
+
+  function saveDb(db) {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  }
+
+  function getUser() {
+    try {
+      const raw = localStorage.getItem(USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function signInGoogle(email, fullName) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanName = String(fullName || "").trim() || cleanEmail.split("@")[0];
+    const now = new Date().toISOString();
+    const db = getDb();
+    let existing = db.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      existing.fullName = cleanName || existing.fullName;
+      existing.lastLoginAt = now;
+    } else {
+      existing = {
+        id: "usr-" + Date.now(),
+        email: cleanEmail,
+        fullName: cleanName,
+        registeredAt: now,
+        lastLoginAt: now
+      };
+      db.users.unshift(existing);
+    }
+    saveDb(db);
+    localStorage.setItem(USER_KEY, JSON.stringify(existing));
+    return existing;
+  }
+
+  function signOutGoogle() {
+    localStorage.removeItem(USER_KEY);
+  }
+
+  function getCart() {
+    try {
+      const raw = localStorage.getItem(CART_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCart(cart) {
+    localStorage.setItem(CART_KEY, JSON.stringify(cart));
+  }
+
+  function addToCart(product, qty) {
+    if (!product || product.stockQuantity <= 0) {
+      return { error: "Out of Stock: This medicine is currently unavailable." };
+    }
+    const cart = getCart();
+    const existing = cart.find((i) => i.productId === product.id);
+    if (existing) {
+      if (existing.quantity + (qty || 1) > product.stockQuantity) {
+        return { error: "Only " + product.stockQuantity + " units available in stock." };
+      }
+      existing.quantity = existing.quantity + (qty || 1);
+    } else {
+      cart.push({
+        productId: product.id,
+        slug: product.slug,
+        sku: product.sku,
+        name: product.name,
+        category: product.category,
+        imageUrl: product.imageUrl,
+        unitPrice: product.sellingPrice,
+        quantity: Math.min(product.stockQuantity, qty || 1)
+      });
+    }
+    saveCart(cart);
+    return { cart };
+  }
+
+  function updateCartQty(productId, qty) {
+    let cart = getCart();
+    if (qty <= 0) {
+      cart = cart.filter((i) => i.productId !== productId);
+    } else {
+      cart = cart.map((i) => (i.productId === productId ? { ...i, quantity: qty } : i));
+    }
+    saveCart(cart);
+    return cart;
+  }
+
+  function clearCart() {
+    localStorage.removeItem(CART_KEY);
+  }
+
+  function getProducts() {
+    return getDb().products.slice().sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  function updateProduct(id, patch) {
+    const db = getDb();
+    const idx = db.products.findIndex((p) => p.id === id);
+    if (idx === -1) return null;
+    db.products[idx] = { ...db.products[idx], ...patch };
+    saveDb(db);
+    return db.products[idx];
+  }
+
+  function createOrder(payload) {
+    const user = getUser();
+    if (!user) return { error: "Please sign in with Google first." };
+    if (payload.paymentMethod === "card_pending") {
+      return { error: "Card Payment is in the Pending Zone (Coming Soon)." };
+    }
+    const cart = getCart();
+    if (!cart.length) return { error: "Your cart is empty." };
+
+    const db = getDb();
+    const items = [];
+    for (const c of cart) {
+      const prod = db.products.find((p) => p.id === c.productId);
+      if (!prod || prod.stockQuantity <= 0) {
+        return { error: "Out of Stock: " + c.name + " is currently out of stock." };
+      }
+      if (prod.stockQuantity < c.quantity) {
+        return { error: "Insufficient stock for " + c.name + " (only " + prod.stockQuantity + " available)." };
+      }
+      prod.stockQuantity -= c.quantity;
+      items.push({
+        productId: prod.id,
+        productName: prod.name,
+        sku: prod.sku,
+        quantity: c.quantity,
+        unitPrice: prod.sellingPrice,
+        unitCost: prod.costPrice,
+        lineTotal: prod.sellingPrice * c.quantity,
+        lineProfit: (prod.sellingPrice - prod.costPrice) * c.quantity
+      });
+    }
+
+    const totalAmount = items.reduce((s, i) => s + i.lineTotal, 0);
+    const orderNumber = "BG-2026-" + Math.floor(1000 + Math.random() * 9000);
+    const now = new Date().toISOString();
+
+    const order = {
+      id: "ord-" + Date.now(),
+      orderNumber,
+      userEmail: user.email,
+      customerName: payload.customerName,
+      phone: payload.phone,
+      shippingAddress: payload.shippingAddress,
+      city: payload.city,
+      notes: payload.notes || "",
+      paymentMethod: payload.paymentMethod,
+      paymentSlipDataUrl: payload.paymentSlipDataUrl || "",
+      bankReference: payload.bankReference || "",
+      status: "pending_review",
+      courierName: "",
+      courierTrackingId: "",
+      items,
+      totalAmount,
+      createdAt: now
+    };
+    db.orders.unshift(order);
+
+    const uIdx = db.users.findIndex((u) => u.email.toLowerCase() === user.email.toLowerCase());
+    if (uIdx >= 0) {
+      db.users[uIdx].phone = payload.phone;
+      db.users[uIdx].defaultAddress = payload.shippingAddress + ", " + payload.city;
+    }
+
+    db.notifications.unshift({
+      id: "notif-" + Date.now(),
+      userEmail: user.email,
+      title: "Order " + orderNumber + " Placed!",
+      message: "Your order is awaiting Admin verification & courier tracking assignment.",
+      link: "dashboard.html",
+      isRead: false,
+      createdAt: now
+    });
+
+    saveDb(db);
+    clearCart();
+    return { order };
+  }
+
+  function updateOrderStatus(orderId, patch) {
+    const db = getDb();
+    const idx = db.orders.findIndex((o) => o.id === orderId);
+    if (idx === -1) return null;
+    const prev = db.orders[idx];
+
+    if (patch.status === "rejected" && prev.status !== "rejected") {
+      for (const item of prev.items) {
+        const p = db.products.find((pr) => pr.id === item.productId);
+        if (p) p.stockQuantity += item.quantity;
+      }
+    }
+
+    db.orders[idx] = { ...prev, ...patch };
+    const now = new Date().toISOString();
+
+    if (patch.status === "approved" || patch.status === "dispatched") {
+      db.notifications.unshift({
+        id: "notif-" + Date.now(),
+        userEmail: prev.userEmail,
+        title: "Order " + prev.orderNumber + " Approved!",
+        message: db.orders[idx].courierTrackingId
+          ? "Courier ID: " + db.orders[idx].courierTrackingId + " (" + (db.orders[idx].courierName || "Courier") + "). Click Track My Package!"
+          : "Your order is approved for dispatch.",
+        link: "dashboard.html",
+        isRead: false,
+        createdAt: now
+      });
+    } else if (patch.status === "rejected") {
+      db.notifications.unshift({
+        id: "notif-" + Date.now(),
+        userEmail: prev.userEmail,
+        title: "Order " + prev.orderNumber + " Rejected",
+        message: patch.rejectionReason || "Order verification failed.",
+        link: "dashboard.html",
+        isRead: false,
+        createdAt: now
+      });
+    }
+
+    saveDb(db);
+    return db.orders[idx];
+  }
+
+  function createTicket({ subject, category, orderNumber, priority, message }) {
+    const user = getUser();
+    if (!user) return null;
+    const db = getDb();
+    const now = new Date().toISOString();
+    const ticket = {
+      id: "tkt-" + Date.now(),
+      ticketNumber: "TKT-2026-" + Math.floor(10 + Math.random() * 89),
+      userEmail: user.email,
+      subject,
+      category,
+      orderNumber: orderNumber || "",
+      priority: priority || "medium",
+      status: "open",
+      createdAt: now,
+      updatedAt: now,
+      messages: [
+        { senderRole: "user", senderEmail: user.email, message, createdAt: now }
+      ]
+    };
+    db.tickets.unshift(ticket);
+    saveDb(db);
+    return ticket;
+  }
+
+  function replyTicket(ticketId, { senderRole, senderEmail, message, status }) {
+    const db = getDb();
+    const idx = db.tickets.findIndex((t) => t.id === ticketId);
+    if (idx === -1) return null;
+    const now = new Date().toISOString();
+    if (message && message.trim()) {
+      db.tickets[idx].messages.push({
+        senderRole,
+        senderEmail,
+        message: message.trim(),
+        createdAt: now
+      });
+    }
+    if (status) db.tickets[idx].status = status;
+    else if (senderRole === "admin" && db.tickets[idx].status === "open") {
+      db.tickets[idx].status = "in_progress";
+    }
+    db.tickets[idx].updatedAt = now;
+
+    if (senderRole === "admin") {
+      db.notifications.unshift({
+        id: "notif-" + Date.now(),
+        userEmail: db.tickets[idx].userEmail,
+        title: "Support Reply on " + db.tickets[idx].ticketNumber,
+        message: (message || "Ticket status updated to " + db.tickets[idx].status).slice(0, 120),
+        link: "dashboard.html?tab=tickets",
+        isRead: false,
+        createdAt: now
+      });
+    }
+    saveDb(db);
+    return db.tickets[idx];
+  }
+
+  function getUserNotifications() {
+    const user = getUser();
+    if (!user) return [];
+    return getDb().notifications.filter(
+      (n) => n.userEmail.toLowerCase() === user.email.toLowerCase()
+    );
+  }
+
+  function markNotificationsRead(id) {
+    const user = getUser();
+    if (!user) return;
+    const db = getDb();
+    db.notifications = db.notifications.map((n) => {
+      if (n.userEmail.toLowerCase() !== user.email.toLowerCase()) return n;
+      if (id && n.id !== id) return n;
+      return { ...n, isRead: true };
+    });
+    saveDb(db);
+  }
+
+  function getSettings() {
+    return getDb().settings || window.BLAKE_DATA.DEFAULT_SETTINGS;
+  }
+
+  function saveSettings(next) {
+    const db = getDb();
+    db.settings = { ...db.settings, ...next };
+    saveDb(db);
+    return db.settings;
+  }
+
+  function buildCourierUrl(courierName, trackingId) {
+    const settings = getSettings();
+    const matched =
+      settings.couriers.find((c) => c.name.toLowerCase() === (courierName || "").toLowerCase()) ||
+      settings.couriers.find((c) => c.id === settings.defaultCourierId) ||
+      settings.couriers[0];
+    if (!matched) return "https://domex.lk/";
+    const clean = encodeURIComponent((trackingId || "").trim());
+    return matched.trackingUrlTemplate.replace("{tracking_id}", clean);
+  }
+
+  function getSupabaseClient() {
+    const cfg = window.BLAKE_CONFIG || {};
+    if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase?.createClient) {
+      return window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    }
+    return null;
+  }
+
+  async function syncSupabaseSession() {
+    const sb = getSupabaseClient();
+    if (!sb) return null;
+    try {
+      const { data } = await sb.auth.getUser();
+      if (data?.user?.email) {
+        const meta = data.user.user_metadata || {};
+        return signInGoogle(data.user.email, meta.full_name || meta.name || "");
+      }
+    } catch {}
+    return null;
+  }
+
+  async function signInWithSupabaseGoogle() {
+    const sb = getSupabaseClient();
+    if (!sb) return false;
+    await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin + window.location.pathname }
+    });
+    return true;
+  }
+
+  function isAdminLoggedIn() {
+    const user = getUser();
+    if (!user || !user.email) return false;
+    const allowed = (window.BLAKE_CONFIG?.ADMIN_EMAILS || []).map((e) => e.toLowerCase());
+    return allowed.includes(user.email.toLowerCase());
+  }
+
+  function logoutAdmin() {
+    localStorage.removeItem(ADMIN_KEY);
+    localStorage.removeItem("blake_admin_email");
+  }
+
+  function getAnalytics() {
+    const db = getDb();
+    const prodMap = new Map(db.products.map((p) => [p.id, p]));
+    const validOrders = db.orders.filter((o) => o.status !== "rejected");
+    const rejectedOrders = db.orders.filter((o) => o.status === "rejected");
+
+    const calcProfit = (o) =>
+      o.items.reduce((s, it) => {
+        const pr = prodMap.get(it.productId);
+        const cost = pr ? pr.costPrice : it.unitCost;
+        return s + (it.unitPrice - cost) * it.quantity;
+      }, 0);
+
+    const calcCost = (o) =>
+      o.items.reduce((s, it) => {
+        const pr = prodMap.get(it.productId);
+        const cost = pr ? pr.costPrice : it.unitCost;
+        return s + cost * it.quantity;
+      }, 0);
+
+    const totalRevenue = validOrders.reduce((s, o) => s + o.totalAmount, 0);
+    const totalCost = validOrders.reduce((s, o) => s + calcCost(o), 0);
+    const totalProfit = totalRevenue - totalCost;
+
+    const now = new Date();
+    const daily = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86400000);
+      const key = d.toISOString().slice(0, 10);
+      const list = validOrders.filter((o) => o.createdAt.slice(0, 10) === key);
+      daily.push({
+        label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        revenue: list.reduce((s, o) => s + o.totalAmount, 0),
+        profit: list.reduce((s, o) => s + calcProfit(o), 0)
+      });
+    }
+
+    const monthly = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+      const list = validOrders.filter((o) => o.createdAt.slice(0, 7) === key);
+      monthly.push({
+        label: d.toLocaleDateString("en-US", { month: "short" }),
+        revenue: list.reduce((s, o) => s + o.totalAmount, 0),
+        profit: list.reduce((s, o) => s + calcProfit(o), 0)
+      });
+    }
+
+    const years = [now.getFullYear() - 2, now.getFullYear() - 1, now.getFullYear()];
+    const yearly = years.map((yr) => {
+      const list = validOrders.filter((o) => new Date(o.createdAt).getFullYear() === yr);
+      return {
+        label: String(yr),
+        revenue: list.reduce((s, o) => s + o.totalAmount, 0),
+        profit: list.reduce((s, o) => s + calcProfit(o), 0)
+      };
+    });
+
+    const productBreakdown = db.products.map((p) => {
+      let unitsSold = 0;
+      let revenue = 0;
+      let cost = 0;
+      for (const o of validOrders) {
+        for (const it of o.items) {
+          if (it.productId === p.id) {
+            unitsSold += it.quantity;
+            revenue += it.lineTotal;
+            cost += p.costPrice * it.quantity;
+          }
+        }
+      }
+      const autoIncoming = Math.max(0, Number(p.stockQuantity || 0)) + unitsSold;
+      return {
+        ...p,
+        stockIncoming: autoIncoming,
+        unitsSold,
+        revenue,
+        cost,
+        profit: revenue - cost
+      };
+    });
+
+    const totalStock = db.products.reduce((s, p) => s + Math.max(0, Number(p.stockQuantity || 0)), 0);
+    const totalIncoming = productBreakdown.reduce((s, p) => s + p.stockIncoming, 0);
+
+    const users = db.users.map((u) => {
+      const uo = db.orders.filter((o) => o.userEmail.toLowerCase() === u.email.toLowerCase());
+      return {
+        ...u,
+        orderCount: uo.length,
+        totalSpent: uo.filter((o) => o.status !== "rejected").reduce((s, o) => s + o.totalAmount, 0)
+      };
+    });
+
+    return {
+      totalRevenue,
+      totalCost,
+      totalProfit,
+      rejectedCount: rejectedOrders.length,
+      rejectedValue: rejectedOrders.reduce((s, o) => s + o.totalAmount, 0),
+      pendingCount: db.orders.filter((o) => o.status === "pending_review").length,
+      totalStock,
+      totalIncoming,
+      daily,
+      monthly,
+      yearly,
+      productBreakdown,
+      users,
+      orders: db.orders,
+      tickets: db.tickets
+    };
+  }
+
+  // ===== Supabase Live Multi-Device Sync Layer =====
+  async function syncFromSupabase() {
+    const sb = getSupabaseClient();
+    if (!sb) return false;
+    try {
+      const db = getDb();
+
+      // 1. Sync Products (seed into Supabase if empty)
+      const { data: prodRows } = await sb.from("products").select("*").order("sort_order", { ascending: true });
+      if (prodRows && prodRows.length > 0) {
+        db.products = prodRows.map((r) => {
+          const fb = window.BLAKE_DATA.INITIAL_PRODUCTS.find((p) => p.id === r.id) || {};
+          return {
+            ...fb,
+            id: r.id,
+            slug: r.slug,
+            sku: r.sku,
+            name: r.name,
+            category: r.category,
+            shortDesc: r.short_desc || fb.shortDesc || "",
+            fullDesc: r.full_desc || fb.fullDesc || "",
+            packSize: r.pack_size || fb.packSize || "",
+            supplyLength: r.supply_length || fb.supplyLength || "",
+            usageDirections: r.usage_directions || fb.usageDirections || "",
+            imageUrl: fb.imageUrl || r.image_url,
+            sellingPrice: Number(r.selling_price ?? fb.sellingPrice ?? 0),
+            costPrice: Number(r.cost_price ?? fb.costPrice ?? 0),
+            stockQuantity: Number(r.stock_quantity ?? fb.stockQuantity ?? 0),
+            sortOrder: Number(r.sort_order ?? fb.sortOrder ?? 99)
+          };
+        });
+      }
+
+      // 2. Sync Settings
+      const { data: setRow } = await sb.from("site_settings").select("*").eq("key", "store_config").maybeSingle();
+      if (setRow?.value) {
+        db.settings = { ...window.BLAKE_DATA.DEFAULT_SETTINGS, ...setRow.value };
+      }
+
+      // 3. Sync Orders (Customer sees own via RLS; Admin sees ALL via is_blake_admin() RLS!)
+      const { data: ordRows } = await sb.from("orders").select("*, order_items(*)").order("created_at", { ascending: false });
+      if (ordRows) {
+        db.orders = ordRows.map((o) => ({
+          id: o.id,
+          orderNumber: o.order_number,
+          userId: o.user_id,
+          userEmail: o.user_email,
+          customerName: o.customer_name,
+          phone: o.phone,
+          shippingAddress: o.shipping_address,
+          city: o.city,
+          notes: o.notes || "",
+          paymentMethod: o.payment_method,
+          paymentSlipDataUrl: o.payment_slip_url || "",
+          bankReference: o.bank_reference || "",
+          status: o.status,
+          rejectionReason: o.rejection_reason || "",
+          courierName: o.courier_name || "",
+          courierTrackingId: o.courier_tracking_id || "",
+          totalAmount: Number(o.total_amount),
+          items: (o.order_items || []).map((i) => ({
+            productId: i.product_id,
+            productName: i.product_name,
+            sku: i.sku,
+            quantity: Number(i.quantity),
+            unitPrice: Number(i.unit_price),
+            unitCost: Number(i.unit_cost),
+            lineTotal: Number(i.line_total),
+            lineProfit: Number(i.line_profit)
+          })),
+          createdAt: o.created_at
+        }));
+      }
+
+      // 4. Sync Tickets
+      const { data: tktRows } = await sb.from("support_tickets").select("*, ticket_messages(*)").order("updated_at", { ascending: false });
+      if (tktRows) {
+        db.tickets = tktRows.map((t) => ({
+          id: t.id,
+          ticketNumber: t.ticket_number,
+          userEmail: t.user_email,
+          subject: t.subject,
+          category: t.category,
+          orderNumber: t.order_number || "",
+          priority: t.priority,
+          status: t.status,
+          createdAt: t.created_at,
+          updatedAt: t.updated_at,
+          messages: (t.ticket_messages || []).map((m) => ({
+            senderRole: m.sender_role,
+            senderEmail: m.sender_email,
+            message: m.message,
+            createdAt: m.created_at
+          }))
+        }));
+      }
+
+      // 5. Sync Notifications
+      const { data: notifRows } = await sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(50);
+      if (notifRows) {
+        db.notifications = notifRows.map((n) => ({
+          id: n.id,
+          userEmail: n.user_email,
+          title: n.title,
+          message: n.message,
+          link: n.link || "dashboard.html",
+          isRead: Boolean(n.is_read),
+          createdAt: n.created_at
+        }));
+      }
+
+      // 6. Sync Registered Gmail Profiles (Admin sees all via RLS)
+      const { data: profRows } = await sb.from("profiles").select("*").order("last_login_at", { ascending: false });
+      if (profRows && profRows.length > 0) {
+        db.users = profRows.map((u) => ({
+          id: u.id,
+          email: u.email,
+          fullName: u.full_name || u.email.split("@")[0],
+          phone: u.phone || "",
+          defaultAddress: u.default_address || "",
+          registeredAt: u.registered_at,
+          lastLoginAt: u.last_login_at
+        }));
+      }
+
+      saveDb(db);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function uploadSlipAsync(file) {
+    const sb = getSupabaseClient();
+    if (sb && file) {
+      const user = getUser();
+      const ext = (file.name.split(".").pop() || "png").toLowerCase();
+      const path = `${user?.id || "guest"}/slip-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from("payment-slips").upload(path, file, { upsert: true });
+      if (!error) {
+        const { data } = sb.storage.from("payment-slips").getPublicUrl(path);
+        return data.publicUrl;
+      }
+    }
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function createOrderAsync(payload) {
+    const res = createOrder(payload);
+    if (res.error || !res.order) return res;
+    const sb = getSupabaseClient();
+    if (sb) {
+      try {
+        const { data: authData } = await sb.auth.getUser();
+        const uid = authData?.user?.id || null;
+        const o = res.order;
+        const { data: inserted } = await sb
+          .from("orders")
+          .insert({
+            order_number: o.orderNumber,
+            user_id: uid,
+            user_email: o.userEmail,
+            customer_name: o.customerName,
+            phone: o.phone,
+            shipping_address: o.shippingAddress,
+            city: o.city,
+            notes: o.notes,
+            payment_method: o.paymentMethod,
+            payment_slip_url: o.paymentSlipDataUrl,
+            bank_reference: o.bankReference,
+            status: "pending_review",
+            total_amount: o.totalAmount,
+            total_cost: o.items.reduce((s, i) => s + i.unitCost * i.quantity, 0),
+            total_profit: o.items.reduce((s, i) => s + i.lineProfit, 0)
+          })
+          .select("*")
+          .single();
+
+        if (inserted) {
+          await sb.from("order_items").insert(
+            o.items.map((i) => ({
+              order_id: inserted.id,
+              product_id: i.productId,
+              product_name: i.productName,
+              sku: i.sku,
+              quantity: i.quantity,
+              unit_price: i.unitPrice,
+              unit_cost: i.unitCost,
+              line_total: i.lineTotal,
+              line_profit: i.lineProfit
+            }))
+          );
+          for (const i of o.items) {
+            const p = getProducts().find((x) => x.id === i.productId);
+            if (p) await sb.from("products").update({ stock_quantity: p.stockQuantity }).eq("id", p.id);
+          }
+          await sb.from("notifications").insert({
+            user_id: uid,
+            user_email: o.userEmail,
+            title: "Order " + o.orderNumber + " Placed!",
+            message: "Your order is awaiting Admin verification & courier tracking assignment.",
+            type: "order_placed",
+            link: "dashboard.html"
+          });
+        }
+      } catch {}
+    }
+    return res;
+  }
+
+  async function updateOrderStatusAsync(orderId, patch) {
+    const updated = updateOrderStatus(orderId, patch);
+    const sb = getSupabaseClient();
+    if (sb && updated) {
+      try {
+        await sb
+          .from("orders")
+          .update({
+            status: patch.status,
+            courier_name: patch.courierName ?? updated.courierName,
+            courier_tracking_id: patch.courierTrackingId ?? updated.courierTrackingId,
+            rejection_reason: patch.rejectionReason ?? updated.rejectionReason,
+            approved_at: patch.status === "approved" ? new Date().toISOString() : undefined
+          })
+          .eq("id", orderId);
+        await sb.from("notifications").insert({
+          user_email: updated.userEmail,
+          title:
+            patch.status === "rejected"
+              ? "Order " + updated.orderNumber + " Rejected"
+              : "Order " + updated.orderNumber + " Approved!",
+          message:
+            patch.status === "rejected"
+              ? patch.rejectionReason || "Order verification failed."
+              : "Courier ID: " + (updated.courierTrackingId || "Assigned") + ". Click Track My Package!",
+          type: patch.status === "rejected" ? "order_rejected" : "tracking_added",
+          link: "dashboard.html"
+        });
+      } catch {}
+    }
+    return updated;
+  }
+
+  async function updateProductAsync(id, patch) {
+    const updated = updateProduct(id, patch);
+    const sb = getSupabaseClient();
+    if (sb && updated) {
+      try {
+        await sb
+          .from("products")
+          .update({
+            cost_price: updated.costPrice,
+            selling_price: updated.sellingPrice,
+            stock_quantity: updated.stockQuantity
+          })
+          .eq("id", id);
+      } catch {}
+    }
+    return updated;
+  }
+
+  async function createTicketAsync(payload) {
+    const t = createTicket(payload);
+    const sb = getSupabaseClient();
+    if (sb && t) {
+      try {
+        const { data: authData } = await sb.auth.getUser();
+        const uid = authData?.user?.id || null;
+        const { data: ins } = await sb
+          .from("support_tickets")
+          .insert({
+            ticket_number: t.ticketNumber,
+            user_id: uid,
+            user_email: t.userEmail,
+            subject: t.subject,
+            category: t.category,
+            order_number: t.orderNumber || null,
+            priority: t.priority,
+            status: "open"
+          })
+          .select("*")
+          .single();
+        if (ins) {
+          await sb.from("ticket_messages").insert({
+            ticket_id: ins.id,
+            sender_role: "user",
+            sender_email: t.userEmail,
+            message: payload.message
+          });
+        }
+      } catch {}
+    }
+    return t;
+  }
+
+  async function replyTicketAsync(ticketId, payload) {
+    const t = replyTicket(ticketId, payload);
+    const sb = getSupabaseClient();
+    if (sb && t) {
+      try {
+        if (payload.message?.trim()) {
+          await sb.from("ticket_messages").insert({
+            ticket_id: ticketId,
+            sender_role: payload.senderRole,
+            sender_email: payload.senderEmail,
+            message: payload.message.trim()
+          });
+        }
+        await sb
+          .from("support_tickets")
+          .update({ status: t.status, updated_at: new Date().toISOString() })
+          .eq("id", ticketId);
+        if (payload.senderRole === "admin") {
+          await sb.from("notifications").insert({
+            user_email: t.userEmail,
+            title: "Support Reply on " + t.ticketNumber,
+            message: (payload.message || "Ticket status updated.").slice(0, 120),
+            type: "ticket_reply",
+            link: "dashboard.html?tab=tickets"
+          });
+        }
+      } catch {}
+    }
+    return t;
+  }
+
+  async function markNotificationsReadAsync(id) {
+    markNotificationsRead(id);
+    const sb = getSupabaseClient();
+    const user = getUser();
+    if (sb && user) {
+      try {
+        let q = sb.from("notifications").update({ is_read: true }).ilike("user_email", user.email);
+        if (id) q = q.eq("id", id);
+        await q;
+      } catch {}
+    }
+  }
+
+  async function saveSettingsAsync(next) {
+    const saved = saveSettings(next);
+    const sb = getSupabaseClient();
+    if (sb) {
+      try {
+        await sb.from("site_settings").upsert({ key: "store_config", value: saved });
+      } catch {}
+    }
+    return saved;
+  }
+
+  function getAdminAlerts() {
+    const db = getDb();
+    const alerts = [];
+    for (const p of db.products) {
+      if (p.stockQuantity <= 0) {
+        alerts.push({
+          id: "stk-out-" + p.id,
+          level: "critical",
+          title: "Out of Stock: " + p.name,
+          message: `${p.sku} has 0 units left! Restock immediately.`
+        });
+      } else if (p.stockQuantity <= 10) {
+        alerts.push({
+          id: "stk-low-" + p.id,
+          level: "warning",
+          title: "Low Stock Alert: " + p.name,
+          message: `Only ${p.stockQuantity} units remaining (${p.sku}).`
+        });
+      }
+    }
+    const pending = db.orders.filter((o) => o.status === "pending_review").length;
+    if (pending > 0) {
+      alerts.push({
+        id: "ord-pending",
+        level: "info",
+        title: `${pending} Pending Order(s) Awaiting Approval`,
+        message: "Review bank slips & assign courier tracking IDs."
+      });
+    }
+    const openTkts = db.tickets.filter((t) => t.status === "open").length;
+    if (openTkts > 0) {
+      alerts.push({
+        id: "tkt-open",
+        level: "info",
+        title: `${openTkts} Open Support Ticket(s)`,
+        message: "Customers are waiting for support responses."
+      });
+    }
+    return alerts;
+  }
+
+  return {
+    getDb,
+    getUser,
+    signInGoogle,
+    signOutGoogle,
+    getCart,
+    addToCart,
+    updateCartQty,
+    clearCart,
+    getProducts,
+    updateProduct,
+    createOrder,
+    updateOrderStatus,
+    createTicket,
+    replyTicket,
+    getUserNotifications,
+    markNotificationsRead,
+    getSettings,
+    saveSettings,
+    buildCourierUrl,
+    getSupabaseClient,
+    syncSupabaseSession,
+    signInWithSupabaseGoogle,
+    syncFromSupabase,
+    uploadSlipAsync,
+    createOrderAsync,
+    updateOrderStatusAsync,
+    updateProductAsync,
+    createTicketAsync,
+    replyTicketAsync,
+    markNotificationsReadAsync,
+    saveSettingsAsync,
+    getAdminAlerts,
+    isAdminLoggedIn,
+    logoutAdmin,
+    getAnalytics
+  };
+})();
