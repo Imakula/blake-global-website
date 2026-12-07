@@ -185,10 +185,18 @@
         document.getElementById("c-slip")?.addEventListener("change", async (e) => {
           const file = e.target.files?.[0];
           if (!file) return;
-          document.getElementById("slip-status").textContent = "Uploading slip...";
-          slipDataUrl = await window.BlakeStore.uploadSlipAsync(file);
-          document.getElementById("slip-status").textContent = "Slip attached ✓";
-          window.BlakeUI.showToast("Bank slip attached!");
+          const status = document.getElementById("slip-status");
+          status.textContent = "Uploading securely...";
+          try {
+            slipDataUrl = await window.BlakeStore.uploadSlipAsync(file);
+            status.textContent = "Private slip uploaded ✓";
+            window.BlakeUI.showToast("Bank slip uploaded securely!");
+          } catch (error) {
+            slipDataUrl = "";
+            e.target.value = "";
+            status.textContent = error.message || "Upload failed. Please try again.";
+            window.BlakeUI.showToast(status.textContent, "error");
+          }
         });
 
         document.getElementById("checkout-form").addEventListener("submit", async (e) => {
