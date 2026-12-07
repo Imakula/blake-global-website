@@ -274,6 +274,12 @@
 
       window.addEventListener("blake:auth-changed", render);
       render();
+      window.addEventListener("load", async () => {
+        await window.BlakeStore.syncSupabaseSession();
+        await window.BlakeStore.syncPublicCatalog();
+        window.BlakeUI.renderHeaderFooter();
+        render();
+      });
     })();
   </script>
 </body>
