@@ -637,6 +637,20 @@ window.BlakeStore = (function () {
     }));
   }
 
+  async function syncPublicCatalog() {
+    const sb=getSupabaseClient();
+    if(!sb) return false;
+    try {
+      const db=getDb();
+      await syncPublicData(sb,db);
+      saveDb(db);
+      return true;
+    } catch(error) {
+      console.error("Blake Global catalogue sync failed:",error);
+      return false;
+    }
+  }
+
   async function syncFromSupabase() {
     const sb=getSupabaseClient();
     if(!sb) return false;
@@ -923,6 +937,7 @@ window.BlakeStore = (function () {
     syncSupabaseSession,
     signInWithSupabaseGoogle,
     syncFromSupabase,
+    syncPublicCatalog,
     uploadSlipAsync,
     createOrderAsync,
     updateOrderStatusAsync,
