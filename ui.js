@@ -75,6 +75,14 @@ window.BlakeUI = (function () {
   }
 
   function initPageTransitions() {
+    // When the browser restores a page with Back/Forward (including BFCache),
+    // never leave the outgoing page's branded loader covering the restored page.
+    window.addEventListener("pageshow", () => {
+      const loader = document.getElementById("page-loader");
+      if (loader) loader.classList.remove("active");
+      document.body.classList.add("page-ready");
+    });
+
     document.addEventListener("click", (e) => {
       const a = e.target.closest("a");
       if (!a) return;
