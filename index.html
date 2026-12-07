@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Blake Global (PVT) LTD | UK-Manufactured VitaBlake Supplements</title>
-  <link rel="icon" href="favicon.ico" />
+  <link rel="icon" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
@@ -148,7 +148,7 @@
           </div>
         </div>
         <div class="glass-panel" style="border-radius:1.75rem;padding:0.75rem;overflow:hidden">
-          <img src="All_Product.webp" alt="VitaBlake Complete UK Supplement Lineup" style="width:100%;border-radius:1.25rem;display:block;transition:transform 0.5s ease" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
+          <img src="All_Product.webp" alt="VitaBlake Complete UK Supplement Lineup" loading="lazy" decoding="async" style="width:100%;border-radius:1.25rem;display:block;transition:transform 0.5s ease" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
         </div>
       </div>
     </section>
@@ -260,7 +260,7 @@
                 <span style="font-size:0.72rem;color:var(--text-muted);font-family:monospace">${p.sku}</span>
               </div>
               <a href="product.html?slug=${encodeURIComponent(p.slug)}" class="product-img-box">
-                <img src="${p.imageUrl}" alt="${p.name}" loading="lazy" />
+                <img src="${p.imageUrl}" alt="${p.name}" loading="lazy" decoding="async" />
               </a>
               <a href="product.html?slug=${encodeURIComponent(p.slug)}">
                 <h3 style="margin:0;font-size:1.05rem;font-weight:800">${p.name}</h3>
