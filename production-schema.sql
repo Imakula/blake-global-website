@@ -440,10 +440,10 @@ begin
     set stock_quantity = p.stock_quantity + restored.quantity,
         updated_at = now()
     from (
-      select product_id, sum(quantity)::integer as quantity
-      from public.order_items
-      where order_id = v_order.id
-      group by product_id
+      select oi.product_id, sum(oi.quantity)::integer as quantity
+      from public.order_items as oi
+      where oi.order_id = v_order.id
+      group by oi.product_id
     ) as restored
     where p.id = restored.product_id;
   end if;
