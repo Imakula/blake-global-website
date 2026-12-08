@@ -88,16 +88,17 @@ window.initBlakeHero3D = function (canvasId) {
   let visible = true;
   let destroyed = false;
   const clock = new THREE.Clock();
+  const motionScale = reducedMotion ? 0.25 : 1;
 
   function draw() {
     if (destroyed) return;
     const t = clock.getElapsedTime();
-    if (!reducedMotion) {
-      group.rotation.y += (targetY - group.rotation.y) * 0.025 + 0.0012;
+    {
+      group.rotation.y += (targetY - group.rotation.y) * 0.025 + 0.0012 * motionScale;
       group.rotation.x += (targetX - group.rotation.x) * 0.025;
-      globeWire.rotation.y = t * 0.08;
-      ring1.rotation.z = t * 0.11;
-      ring2.rotation.y = -t * 0.09;
+      globeWire.rotation.y = t * 0.08 * motionScale;
+      ring1.rotation.z = t * 0.11 * motionScale;
+      ring2.rotation.y = -t * 0.09 * motionScale;
       capsules.forEach((c) => {
         const a = t * c.speed + c.offset;
         c.mesh.position.set(Math.cos(a) * c.radius, Math.sin(a * 1.2) * c.yAmp, Math.sin(a) * c.radius);
@@ -110,12 +111,12 @@ window.initBlakeHero3D = function (canvasId) {
 
   function animate() {
     rafId = 0;
-    if (destroyed || !visible || document.hidden || reducedMotion) return;
+    if (destroyed || !visible || document.hidden) return;
     draw();
     rafId = requestAnimationFrame(animate);
   }
   function start() {
-    if (destroyed || !visible || document.hidden || reducedMotion || rafId) return;
+    if (destroyed || !visible || document.hidden || rafId) return;
     rafId = requestAnimationFrame(animate);
   }
   function stop() {
