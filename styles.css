@@ -1448,3 +1448,25 @@ table { max-width: 100%; }
 .seasonal-new-year .seasonal-particle { color: #fbbf24; text-shadow: 0 0 10px rgba(251,191,36,.65); }
 .seasonal-valentines .seasonal-particle { color: #fb7185; text-shadow: 0 0 9px rgba(251,113,133,.5); }
 /* Seasonal effects keep their animation on desktop even when OS reduced-motion is enabled. */
+
+
+/* Product bottle presentation: clearer, larger source images with a seamless white image field. */
+.product-img-box {
+  height: 232px;
+  background: #fff !important;
+  border-color: rgba(148, 163, 184, 0.16);
+}
+.product-img-box img {
+  display: block;
+  max-width: 100%;
+  max-height: 204px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  image-rendering: auto;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.18));
+}
+@media (max-width: 520px) {
+  .product-img-box { height: 220px; }
+  .product-img-box img { max-height: 194px; }
+}
