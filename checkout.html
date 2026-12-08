@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout | Blake Global (PVT) LTD</title>
+  <link rel="icon" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container" style="padding-top:2.5rem;padding-bottom:3rem">
+    <div id="checkout-root"></div>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="store.js"></script>
+  <script src="ui.js"></script>
+  <script>
+    (function () {
+      window.BlakeUI.initTheme();
+      window.BlakeUI.renderHeaderFooter();
+
+      let paymentMethod = "bank_transfer";
+      let slipDataUrl = "";
+      let isSubmittingOrder = false;
+
+      function render() {
+        const root = document.getElementById("checkout-root");
+        const user = window.BlakeStore.getUser();
+        const cart = window.BlakeStore.getCart();
+
+        if (user && window.BlakeStore.isAdminLoggedIn()) {
+          root.innerHTML = `
+            <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
+              <div style="font-size:2.4rem">🛡️</div>
+              <h2>Admin Accounts Cannot Place Orders</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem">Ordering is not available while signed in with an administrator account. Please use a customer account to place an order.</p>
+              <a href="index.html#products" class="btn btn-outline" style="margin-top:0.75rem">Back to Store</a>
+            </div>`;
+          return;
+        }
+        const settings = window.BlakeStore.getSettings();
+        const selectedBank = (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === settings.bankName)
+          || (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === "Commercial Bank of Ceylon PLC");
+
+        if (!cart.length) {
+          root.innerHTML = `
+            <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
+              <h2>🛒 Your Cart is Empty</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem">Add VitaBlake supplements before checking out.</p>
+              <a href="index.html#products" class="btn btn-primary" style="margin-top:0.75rem">Browse Products</a>
+            </div>`;
+          return;
+        }
+
+        if (!user) {
+          root.innerHTML = `
+            <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
+              <h2>🔒 Google Sign-In Required</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem">Your cart is saved. Sign in with Google now to continue to checkout and place your order.</p>
+              <button type="button" id="chk-signin-btn" class="btn btn-primary" style="margin-top:0.75rem">Continue with Google</button>
+            </div>`;
+          document.getElementById("chk-signin-btn").addEventListener("click", () => window.BlakeUI.openSignInModal());
+          return;
+        }
+
+        const subtotal = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+
+        root.innerHTML = `
+          <h1 style="margin:0 0 0.25rem;font-size:2rem;font-weight:900">Complete Your Order</h1>
+          <p style="margin:0 0 1.5rem;font-size:0.85rem;color:var(--text-muted)">Signed in as <strong>${user.email}</strong></p>
+
+          <form id="checkout-form" novalidate class="grid-2" style="align-items:start;gap:2rem">
+            <div style="display:flex;flex-direction:column;gap:1.25rem">
+              <div class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:0.85rem">
+                <h2 style="margin:0;font-size:1.1rem;font-weight:800">1. Delivery Details</h2>
+                <div class="grid-2" style="gap:0.75rem">
+                  <div><label style="font-size:0.75rem;font-weight:700">Full Name *</label><input id="c-name" class="input" required value="${user.fullName || ""}" /></div>
+                  <div><label style="font-size:0.75rem;font-weight:700">Phone / WhatsApp *</label><input id="c-phone" class="input" required placeholder="+94 77 123 4567" value="${user.phone || ""}" /></div>
+                </div>
+                <div><label style="font-size:0.75rem;font-weight:700">Delivery Address *</label><input id="c-addr" class="input" required placeholder="No, Street, Apartment" value="${user.defaultAddress || ""}" /></div>
+                <div class="grid-2" style="gap:0.75rem">
+                  <div><label style="font-size:0.75rem;font-weight:700">City *</label><input id="c-city" class="input" required placeholder="Colombo / Kandy" /></div>
+                  <div><label style="font-size:0.75rem;font-weight:700">Notes</label><input id="c-notes" class="input" placeholder="Optional delivery notes" /></div>
+                </div>
+              </div>
+
+              <div class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:1rem">
+                <h2 style="margin:0;font-size:1.1rem;font-weight:800">2. Payment Methods</h2>
+                <div class="grid-3" style="gap:0.65rem">
+                  <button type="button" class="btn ${paymentMethod === "bank_transfer" ? "btn-primary" : "btn-outline"} pm-btn" data-pm="bank_transfer" style="flex-direction:column;align-items:flex-start;padding:0.9rem;gap:0.35rem">
+                    <span style="font-size:0.88rem">🏦 Bank Transfer</span>
+                    <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+                      <span class="pill pill-emerald" style="font-size:0.62rem">Available</span>
+                      <span class="pill pill-blue" style="font-size:0.62rem">Active</span>
+                    </div>
+                  </button>
+                  <button type="button" class="btn ${paymentMethod === "cod" ? "btn-emerald" : "btn-outline"} pm-btn" data-pm="cod" style="flex-direction:column;align-items:flex-start;padding:0.9rem;gap:0.35rem">
+                    <span style="font-size:0.88rem">💵 Cash on Delivery</span>
+                    <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+                      <span class="pill pill-emerald" style="font-size:0.62rem">Available</span>
+                      <span class="pill pill-blue" style="font-size:0.62rem">Active</span>
+                    </div>
+                  </button>
+                  <button type="button" class="btn btn-outline pm-btn" data-pm="card_pending" style="flex-direction:column;align-items:flex-start;padding:0.9rem;gap:0.35rem;border-color:${paymentMethod === "card_pending" ? "#f59e0b" : "var(--border)"}">
+                    <span style="font-size:0.88rem">💳 Card Payment</span>
+                    <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
+                      <span class="pill pill-amber" style="font-size:0.62rem">Coming Soon</span>
+                      <span class="pill pill-rose" style="font-size:0.62rem">Coming Soon</span>
+                    </div>
+                  </button>
+                </div>
+
+                ${
+                  paymentMethod === "bank_transfer"
+                    ? `<div style="border:1px solid rgba(59,130,246,0.35);background:rgba(59,130,246,0.07);border-radius:1rem;padding:1.1rem;font-size:0.82rem;display:flex;flex-direction:column;gap:0.75rem">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
+                          <div style="display:flex;align-items:center;gap:0.85rem">
+                            <div class="bank-3d-emblem" role="img" aria-label="${selectedBank.name} official logo">
+                              <img src="${selectedBank.logo}" alt="${selectedBank.name}" width="150" height="46" loading="eager" decoding="async" />
+                            </div>
+                            <div>
+                              <strong style="color:#3b82f6;font-size:0.9rem">${settings.bankName} — BLAKE GLOBAL (PVT) LTD</strong>
+                              <div style="font-size:0.74rem;color:var(--text-muted)">${settings.branchName}</div>
+                            </div>
+                          </div>
+                          <button type="button" id="copy-acc" class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.72rem">📋 Copy Account No</button>
+                        </div>
+                        <div style="display:grid;gap:0.35rem;background:var(--bg-elevated);padding:0.75rem 0.9rem;border-radius:0.75rem;border:1px solid var(--border)">
+                          <div>Account Number: <strong style="font-family:monospace;font-size:0.95rem;color:#10b981">${settings.accountNumber}</strong></div>
+                          <div>Account Name: <strong>${settings.accountName}</strong></div>
+                          <div>Branch: <strong>${settings.branchName}</strong></div>
+                        </div>
+                        <div class="grid-2" style="gap:0.65rem;margin-top:0.25rem">
+                          <div>
+                            <label style="font-size:0.72rem;font-weight:700;display:block;margin-bottom:4px">Upload Payment Slip *</label>
+                            <input id="c-slip" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" class="input" style="padding:0.4rem" />
+                            <div id="slip-status" style="font-size:0.72rem;color:#10b981;margin-top:4px">${slipDataUrl ? "Slip attached ✓" : ""}</div>
+                          </div>
+                          <div>
+                            <label style="font-size:0.72rem;font-weight:700;display:block;margin-bottom:4px">Transfer Reference</label>
+                            <input id="c-ref" class="input" placeholder="e.g. TXN-44812" />
+                          </div>
+                        </div>
+                      </div>`
+                    : paymentMethod === "cod"
+                    ? `<div style="border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.1);border-radius:1rem;padding:1rem;font-size:0.82rem">
+                        <strong>Cash on Delivery:</strong> Pay ${window.BLAKE_DATA.formatLKR(subtotal)} to the courier upon delivery.
+                      </div>`
+                    : `<div style="border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);border-radius:1rem;padding:1rem;font-size:0.82rem">
+                        <strong style="color:#f59e0b">Card Payment — Pending Zone (Coming Soon)</strong>
+                        <p style="margin:0.35rem 0 0;color:var(--text-muted)">Visa / Mastercard gateway is planned for a future update. Please use Bank Transfer or Cash on Delivery today.</p>
+                      </div>`
+                }
+              </div>
+            </div>
+
+            <div class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:0.85rem">
+              <h2 style="margin:0;font-size:1.1rem;font-weight:800">Order Summary</h2>
+              ${cart
+                .map(
+                  (i) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.85rem">
+                  <span>${i.name} × ${i.quantity}</span>
+                  <strong>${window.BLAKE_DATA.formatLKR(i.unitPrice * i.quantity)}</strong>
+                </div>`
+                )
+                .join("")}
+              <div style="border-top:1px solid var(--border);padding-top:0.75rem;display:flex;justify-content:space-between;font-size:1.15rem;font-weight:900">
+                <span>Total</span>
+                <span style="color:#10b981">${window.BLAKE_DATA.formatLKR(subtotal)}</span>
+              </div>
+              <button type="submit" class="btn btn-emerald" ${paymentMethod === "card_pending" ? "disabled" : ""} style="width:100%;padding:0.9rem">
+                ${paymentMethod === "card_pending" ? "Card Zone Pending — Select Bank or COD" : "Place Order (" + window.BLAKE_DATA.formatLKR(subtotal) + ")"}
+              </button>
+            </div>
+          </form>
+        `;
+
+        root.querySelectorAll(".pm-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            paymentMethod = b.dataset.pm;
+            render();
+          });
+        });
+
+        document.getElementById("copy-acc")?.addEventListener("click", () => {
+          navigator.clipboard.writeText(settings.accountNumber);
+          window.BlakeUI.showToast("Account number copied!");
+        });
+
+        document.getElementById("c-slip")?.addEventListener("change", async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const status = document.getElementById("slip-status");
+          status.textContent = "Uploading securely...";
+          try {
+            slipDataUrl = await window.BlakeStore.uploadSlipAsync(file);
+            status.textContent = "Private slip uploaded ✓";
+            window.BlakeUI.showToast("Bank slip uploaded securely!");
+          } catch (error) {
+            slipDataUrl = "";
+            e.target.value = "";
+            status.textContent = error.message || "Upload failed. Please try again.";
+            window.BlakeUI.showToast(status.textContent, "error");
+          }
+        });
+
+        document.getElementById("checkout-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          if (isSubmittingOrder) return;
+          // Clear previous error indicators
+          document.querySelectorAll(".field-invalid").forEach((el) => el.classList.remove("field-invalid"));
+          document.querySelectorAll(".field-error-msg").forEach((el) => el.remove());
+
+          const requiredFields = [
+            { id: "c-name", label: "Full Name is required" },
+            { id: "c-phone", label: "Phone / WhatsApp number is required" },
+            { id: "c-addr", label: "Delivery Address is required" },
+            { id: "c-city", label: "City is required" }
+          ];
+
+          let firstInvalid = null;
+          for (const f of requiredFields) {
+            const el = document.getElementById(f.id);
+            if (!el || !el.value.trim()) {
+              if (el) {
+                el.classList.add("field-invalid");
+                const msg = document.createElement("div");
+                msg.className = "field-error-msg";
+                msg.textContent = "⚠ " + f.label;
+                el.parentElement.appendChild(msg);
+                if (!firstInvalid) firstInvalid = el;
+              }
+            }
+          }
+
+          if (paymentMethod === "bank_transfer" && !slipDataUrl) {
+            const slipEl = document.getElementById("c-slip");
+            if (slipEl) {
+              slipEl.classList.add("field-invalid");
+              const msg = document.createElement("div");
+              msg.className = "field-error-msg";
+              msg.textContent = "⚠ Please upload your Bank Transfer payment slip";
+              slipEl.parentElement.appendChild(msg);
+              if (!firstInvalid) firstInvalid = slipEl;
+            }
+          }
+
+          if (firstInvalid) {
+            firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+            firstInvalid.focus({ preventScroll: true });
+            window.BlakeUI.showToast("Please fill in the highlighted required fields.", "error");
+            return;
+          }
+
+          const submitButton = document.querySelector('#checkout-form button[type="submit"]');
+          const originalSubmitLabel = submitButton?.textContent || "Place Order";
+          isSubmittingOrder = true;
+          if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = "Placing order securely...";
+          }
+
+          const res = await window.BlakeStore.createOrderAsync({
+            customerName: document.getElementById("c-name").value,
+            phone: document.getElementById("c-phone").value,
+            shippingAddress: document.getElementById("c-addr").value,
+            city: document.getElementById("c-city").value,
+            notes: document.getElementById("c-notes").value,
+            paymentMethod,
+            paymentSlipDataUrl: paymentMethod === "bank_transfer" ? slipDataUrl : "",
+            bankReference: document.getElementById("c-ref")?.value || ""
+          });
+          if (res.error) {
+            isSubmittingOrder = false;
+            if (submitButton) {
+              submitButton.disabled = false;
+              submitButton.textContent = originalSubmitLabel;
+            }
+            window.BlakeUI.showToast(res.error, "error");
+            return;
+          }
+          window.BlakeUI.renderHeaderFooter();
+          root.innerHTML = `
+            <div class="glass-panel" style="max-width:520px;margin:3rem auto;border-radius:1.75rem;padding:2.5rem;text-align:center">
+              <div style="font-size:2.5rem">✅</div>
+              <h1 style="margin:0.5rem 0;font-weight:900">Order Placed Successfully!</h1>
+              <p style="color:var(--text-muted);font-size:0.9rem">Order <strong>${res.order.orderNumber}</strong> is placed and your cart is cleared. Redirecting to your Dashboard...</p>
+              <a href="dashboard.html" class="btn btn-primary" style="margin-top:1rem">Go to Dashboard Now</a>
+            </div>`;
+          setTimeout(() => window.BlakeUI.navigateWithLoader("dashboard.html"), 1400);
+        });
+      }
+
+      window.addEventListener("blake:auth-changed", render);
+      render();
+      window.addEventListener("load", async () => {
+        await window.BlakeStore.syncSupabaseSession();
+        await window.BlakeStore.syncPublicCatalog();
+        window.BlakeUI.renderHeaderFooter();
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>
