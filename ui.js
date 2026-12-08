@@ -399,10 +399,14 @@ window.BlakeUI = (function () {
     document.getElementById("google-signin-modal")?.classList.remove("open");
     showToast("Signed in as " + user.email);
     if (pendingAdd) {
-      window.BlakeStore.addToCart(pendingAdd.product, pendingAdd.qty);
-      showToast(pendingAdd.product.name + " added to cart!");
+      const addResult = window.BlakeStore.addToCart(pendingAdd.product, pendingAdd.qty);
+      if (addResult?.error) {
+        showToast(addResult.error, "error");
+      } else {
+        showToast(pendingAdd.product.name + " added to cart!");
+        openCartDrawer();
+      }
       pendingAdd = null;
-      openCartDrawer();
     }
     renderHeaderFooter();
     window.dispatchEvent(new CustomEvent("blake:auth-changed"));
@@ -468,6 +472,10 @@ window.BlakeUI = (function () {
   }
 
   function handleAddToCart(product, qty) {
+    if (window.BlakeStore.isAdminLoggedIn()) {
+      showToast("Admin accounts cannot add products to the cart. Please use a customer account to place orders.", "error");
+      return false;
+    }
     if (!product || product.stockQuantity <= 0) {
       showToast("Out of Stock: This medicine is currently unavailable.", "error");
       return false;
