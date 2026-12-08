@@ -1,4 +1,4 @@
-// Shared UI: Theme, Navbar (Contact replaces Admin; Cart & Notifications after Google Sign-In),
+// Shared UI: Theme, Navbar, Guest Cart, Notifications after Google Sign-In,
 // Page Transition Loader with Logo, 3D Scroll Reveals, Red Notification Pulse (stops when seen)
 window.BlakeUI = (function () {
   let pendingAdd = null;
@@ -151,6 +151,9 @@ window.BlakeUI = (function () {
 
           <div class="nav-actions">
             <button type="button" id="theme-toggle-btn" class="icon-btn" title="Dark / Light Mode">${isDark ? "☀️" : "🌙"}</button>
+            <button type="button" id="cart-open-btn" class="btn btn-outline" style="padding:0.45rem 0.7rem">
+              🛒 <span class="badge-dot" style="position:static">${cartCount}</span>
+            </button>
             ${
               user
                 ? `
@@ -184,10 +187,6 @@ window.BlakeUI = (function () {
                       </div>
                     </div>
                   </div>
-
-                  <button type="button" id="cart-open-btn" class="btn btn-outline" style="padding:0.45rem 0.7rem">
-                    🛒 <span class="badge-dot" style="position:static">${cartCount}</span>
-                  </button>
 
                   <a href="dashboard.html" class="btn btn-primary hide-xs" style="padding:0.5rem 0.85rem;font-size:0.78rem">Dashboard</a>
                   <button type="button" id="signout-btn" class="btn btn-outline hide-xs" style="padding:0.5rem 0.7rem;font-size:0.75rem" title="${user.email}">Sign Out</button>
@@ -347,7 +346,7 @@ window.BlakeUI = (function () {
           <button type="button" id="close-signin-modal" style="position:absolute;top:14px;right:14px;background:none;border:none;color:var(--text);font-size:1.2rem;cursor:pointer">✕</button>
           <img src="Logo.webp" alt="Blake Global" style="height:40px;width:auto;margin:0 auto 0.75rem;display:block" />
           <h3 style="margin:0 0 0.35rem;font-size:1.25rem;font-weight:900">Sign in with Google</h3>
-          <p style="margin:0 0 1.25rem;font-size:0.8rem;color:var(--text-muted)">Google Sign-In is required before adding items to cart, tracking orders &amp; opening tickets.</p>
+          <p style="margin:0 0 1.25rem;font-size:0.8rem;color:var(--text-muted)">You can add products to your cart without signing in. Google Sign-In is required at checkout before placing an order.</p>
           <button type="button" id="sb-google-btn" class="btn" style="width:100%;padding:0.9rem 1.2rem;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;box-shadow:0 8px 20px rgba(0,0,0,0.12);font-size:0.92rem">
             <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.54-5.17 3.54-8.97z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96h-3.98v3.14C3.535 21.3 7.575 24 12.255 24z"/><path fill="#FBBC05" d="M5.535 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62h-3.98C.725 8.27.255 10.09.255 12s.47 3.73 1.3 5.38l3.98-3.14z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0 7.575 0 3.535 2.7 1.555 6.62l3.98 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
             Continue with Google
@@ -478,12 +477,6 @@ window.BlakeUI = (function () {
     }
     if (!product || product.stockQuantity <= 0) {
       showToast("Out of Stock: This medicine is currently unavailable.", "error");
-      return false;
-    }
-    const user = window.BlakeStore.getUser();
-    if (!user) {
-      showToast("Please sign in with Google first to add items & order.", "info");
-      openSignInModal({ product, qty: qty || 1 });
       return false;
     }
     const res = window.BlakeStore.addToCart(product, qty || 1);
