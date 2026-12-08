@@ -47,6 +47,16 @@
         const selectedBank = (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === settings.bankName)
           || (window.BLAKE_DATA.SRI_LANKA_BANKS || []).find((bank) => bank.name === "Commercial Bank of Ceylon PLC");
 
+        if (!cart.length) {
+          root.innerHTML = `
+            <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
+              <h2>🛒 Your Cart is Empty</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem">Add VitaBlake supplements before checking out.</p>
+              <a href="index.html#products" class="btn btn-primary" style="margin-top:0.75rem">Browse Products</a>
+            </div>`;
+          return;
+        }
+
         if (!user) {
           root.innerHTML = `
             <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
@@ -55,16 +65,6 @@
               <button type="button" id="chk-signin-btn" class="btn btn-primary" style="margin-top:0.75rem">Continue with Google</button>
             </div>`;
           document.getElementById("chk-signin-btn").addEventListener("click", () => window.BlakeUI.openSignInModal());
-          return;
-        }
-
-        if (!cart.length) {
-          root.innerHTML = `
-            <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
-              <h2>🛒 Your Cart is Empty</h2>
-              <p style="color:var(--text-muted);font-size:0.88rem">Add VitaBlake supplements before checking out.</p>
-              <a href="index.html#products" class="btn btn-primary" style="margin-top:0.75rem">Browse Products</a>
-            </div>`;
           return;
         }
 
