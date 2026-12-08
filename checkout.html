@@ -51,8 +51,8 @@
           root.innerHTML = `
             <div class="glass-panel" style="max-width:480px;margin:3rem auto;border-radius:1.75rem;padding:2.25rem;text-align:center">
               <h2>🔒 Google Sign-In Required</h2>
-              <p style="color:var(--text-muted);font-size:0.88rem">Please sign in with Google before placing an order.</p>
-              <button type="button" id="chk-signin-btn" class="btn btn-primary" style="margin-top:0.75rem">Sign in with Google</button>
+              <p style="color:var(--text-muted);font-size:0.88rem">Your cart is saved. Sign in with Google now to continue to checkout and place your order.</p>
+              <button type="button" id="chk-signin-btn" class="btn btn-primary" style="margin-top:0.75rem">Continue with Google</button>
             </div>`;
           document.getElementById("chk-signin-btn").addEventListener("click", () => window.BlakeUI.openSignInModal());
           return;
