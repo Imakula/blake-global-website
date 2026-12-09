@@ -367,13 +367,77 @@ window.BlakeStore = (function () {
   }
 
   let supabaseClient = null;
+  let nativeAuthListenersReady = false;
+  let nativeSessionRestoreStarted = false;
+  const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
+
+  function isBlakeNativeApp() {
+    return !!(
+      window.Capacitor?.isNativePlatform?.() &&
+      window.Capacitor?.Plugins?.App &&
+      window.Capacitor?.Plugins?.Browser
+    );
+  }
+
+  async function finishNativeGoogleSignIn(callbackUrl, sb) {
+    if (!callbackUrl || !callbackUrl.startsWith(NATIVE_AUTH_REDIRECT)) return false;
+    try {
+      const callback = new URL(callbackUrl);
+      const code = callback.searchParams.get("code");
+      if (code) {
+        const { error } = await sb.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+      } else {
+        const tokens = new URLSearchParams(callback.hash.replace(/^#/, ""));
+        const access_token = tokens.get("access_token");
+        const refresh_token = tokens.get("refresh_token");
+        if (!access_token || !refresh_token) {
+          throw new Error("Google sign-in callback did not contain a valid session.");
+        }
+        const { error } = await sb.auth.setSession({ access_token, refresh_token });
+        if (error) throw error;
+      }
+
+      const { data, error } = await sb.auth.getUser();
+      if (error) throw error;
+      if (data?.user?.email) {
+        const meta = data.user.user_metadata || {};
+        signInGoogle(data.user.email, meta.full_name || meta.name || "");
+      }
+      try { await window.Capacitor.Plugins.Browser.close(); } catch {}
+      window.location.reload();
+      return true;
+    } catch (error) {
+      console.error("Blake Global native Google callback failed:", error);
+      try { await window.Capacitor.Plugins.Browser.close(); } catch {}
+      alert("Google Sign-In could not be completed. Please try again.");
+      return false;
+    }
+  }
+
+  function setupNativeAuthListeners(sb) {
+    if (!isBlakeNativeApp() || nativeAuthListenersReady) return;
+    nativeAuthListenersReady = true;
+    const app = window.Capacitor.Plugins.App;
+    app.addListener("appUrlOpen", ({ url }) => finishNativeGoogleSignIn(url, sb));
+    app.getLaunchUrl().then((launch) => {
+      if (launch?.url) finishNativeGoogleSignIn(launch.url, sb);
+    }).catch(() => {});
+  }
+
   function getSupabaseClient() {
     if (supabaseClient) return supabaseClient;
     const cfg = window.BLAKE_CONFIG || {};
     if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase?.createClient) {
       supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: !isBlakeNativeApp(),
+          flowType: "pkce"
+        }
       });
+      setupNativeAuthListeners(supabaseClient);
     }
     return supabaseClient;
   }
@@ -396,6 +460,21 @@ window.BlakeStore = (function () {
     if (!sb) {
       throw new Error("Supabase client is unavailable. Check the Supabase URL, publishable key, and Supabase JS connection.");
     }
+
+    if (isBlakeNativeApp()) {
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: NATIVE_AUTH_REDIRECT,
+          skipBrowserRedirect: true
+        }
+      });
+      if (error) throw error;
+      if (!data?.url) throw new Error("Google did not return an authorization URL.");
+      await window.Capacitor.Plugins.Browser.open({ url: data.url });
+      return true;
+    }
+
     const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin + window.location.pathname }
