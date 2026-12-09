@@ -418,6 +418,22 @@ window.BlakeUI = (function () {
     window.__blakeRightClickProtectionInstalled = true;
     document.addEventListener("contextmenu", (event) => {
       event.preventDefault();
+      let notice = document.getElementById("protected-content-notice");
+      if (!notice) {
+        notice = document.createElement("div");
+        notice.id = "protected-content-notice";
+        notice.setAttribute("role", "status");
+        notice.setAttribute("aria-live", "polite");
+        notice.innerHTML = `<span class="protected-content-check" aria-hidden="true">✓</span><span><strong>Protected Content</strong><small>Right-click is disabled to protect website content &amp; assets.</small></span>`;
+        document.body.appendChild(notice);
+      }
+      notice.classList.remove("show");
+      void notice.offsetWidth;
+      notice.classList.add("show");
+      window.clearTimeout(window.__blakeProtectedNoticeTimer);
+      window.__blakeProtectedNoticeTimer = window.setTimeout(() => {
+        notice.classList.remove("show");
+      }, 2300);
     }, true);
   }
 
