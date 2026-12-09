@@ -1735,3 +1735,21 @@ html, body, img {
 @media (max-width: 768px) {
   #cart-open-btn { display: none !important; }
 }
+
+
+/* Mobile fixes: keep the cart drawer above the bottom navigation and give
+   every bottom-nav item the same visible touch feedback. */
+@media (max-width: 768px) {
+  #cart-drawer {
+    z-index: 105;
+  }
+
+  .mobile-bottom-item:active {
+    background: rgba(51, 65, 85, 0.18);
+    transform: scale(0.96);
+  }
+
+  html.dark .mobile-bottom-item:active {
+    background: rgba(148, 163, 184, 0.22);
+  }
+}
