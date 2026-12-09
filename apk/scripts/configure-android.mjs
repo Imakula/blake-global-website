@@ -6,7 +6,7 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 let manifest = fs.readFileSync(manifestPath, "utf8");
-const activityOpen = /<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
+const activityOpen = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
 if (!activityOpen.test(manifest)) {
   throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
 }
@@ -19,8 +19,8 @@ if (!manifest.includes('android:scheme="com.blakeglobal.app"')) {
     '                <category android:name="android.intent.category.BROWSABLE" />',
     '                <data android:scheme="com.blakeglobal.app" android:host="auth" android:path="/callback" />',
     '            </intent-filter>'
-  ].join("\\n");
-  manifest = manifest.replace(activityOpen, (match) => match + "\\n" + intentFilter);
+  ].join("\n");
+  manifest = manifest.replace(activityOpen, (match) => match + "\n" + intentFilter);
   console.log("Configured Blake Global Google Sign-In deep link.");
 }
 
@@ -39,17 +39,17 @@ if (!fs.existsSync(javaPath)) {
 }
 
 let java = fs.readFileSync(javaPath, "utf8");
-const packageLine = /^(package\\s+[^;]+;\\s*)/m;
+const packageLine = /^(package\s+[^;]+;\s*)/m;
 if (!packageLine.test(java)) {
   throw new Error("Could not find package declaration in MainActivity.java.");
 }
 
-const classPattern = /public class MainActivity extends BridgeActivity\\s*\\{\\s*\\}/m;
+const classPattern = /public class MainActivity extends BridgeActivity\s*\{\s*\}/m;
 if (!classPattern.test(java)) {
   throw new Error("Could not safely locate the default MainActivity class.");
 }
 
-java = java.replace(packageLine, "$1\\n\\n" + [
+java = java.replace(packageLine, "$1\n\n" + [
   "import android.graphics.Color;",
   "import android.os.Bundle;",
   "import android.view.View;",
@@ -58,7 +58,7 @@ java = java.replace(packageLine, "$1\\n\\n" + [
   "import androidx.core.view.WindowCompat;",
   "import androidx.core.view.WindowInsetsCompat;",
   "import androidx.core.view.WindowInsetsControllerCompat;"
-].join("\\n") + "\\n");
+].join("\n") + "\n");
 
 const classBody = [
   "public class MainActivity extends BridgeActivity {",
@@ -87,7 +87,7 @@ const classBody = [
   "        ViewCompat.requestApplyInsets(content);",
   "    }",
   "}"
-].join("\\n");
+].join("\n");
 
 java = java.replace(classPattern, classBody);
 fs.writeFileSync(javaPath, java);
