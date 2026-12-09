@@ -571,13 +571,21 @@
             btn.addEventListener("click", async () => {
               const id = btn.dataset.id;
               const nextStock = Math.max(0, Number(body.querySelector(`.p-stk[data-id="${id}"]`).value));
-              await window.BlakeStore.updateProductAsync(id, {
+              btn.disabled = true;
+              btn.textContent = "Saving...";
+              const result = await window.BlakeStore.updateProductAsync(id, {
                 costPrice: Math.max(0, Number(body.querySelector(`.p-cost[data-id="${id}"]`).value)),
                 sellingPrice: Math.max(0, Number(body.querySelector(`.p-sell[data-id="${id}"]`).value)),
                 stockQuantity: nextStock
               });
-              window.BlakeUI.showToast("Saved! Stock, Revenue & Profit charts recalculated.");
-                    render();
+              btn.disabled = false;
+              btn.textContent = "Save";
+              if (result?.error) {
+                window.BlakeUI.showToast(result.error, "error");
+                return;
+              }
+              window.BlakeUI.showToast("Saved to the live store. Website and APK will show the updated product data.");
+              render();
             });
           });
         } else if (tab === "users") {
