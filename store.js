@@ -913,21 +913,44 @@ window.BlakeStore = (function () {
   }
 
   async function updateProductAsync(id, patch) {
-    const updated = updateProduct(id, patch);
     const sb = getSupabaseClient();
-    if (sb && updated) {
-      try {
-        await sb
-          .from("products")
-          .update({
-            cost_price: updated.costPrice,
-            selling_price: updated.sellingPrice,
-            stock_quantity: updated.stockQuantity
-          })
-          .eq("id", id);
-      } catch {}
+    if (!sb) return { error: "Secure product management is unavailable. No changes were saved." };
+    if (!isAdminLoggedIn()) return { error: "Only an authorized admin can update products." };
+
+    const current = getDb().products.find((product) => product.id === id);
+    if (!current) return { error: "Product was not found. Please refresh and try again." };
+
+    const next = { ...current, ...patch };
+    const { data, error } = await sb
+      .from("products")
+      .update({
+        cost_price: Math.max(0, Number(next.costPrice || 0)),
+        selling_price: Math.max(0, Number(next.sellingPrice || 0)),
+        stock_quantity: Math.max(0, Math.floor(Number(next.stockQuantity || 0)))
+      })
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      console.error("Blake Global product update failed:", error);
+      return { error: error.message || "Could not save product changes. Please try again." };
     }
-    return updated;
+    if (!data) return { error: "No product was updated. Check admin permissions and try again." };
+
+    // The public store_products view reads from this same products table.
+    // Refreshing from Supabase makes the saved values visible to both website and APK.
+    const synced = await syncFromSupabase();
+    if (!synced) {
+      console.warn("Product update was saved, but the local display refresh failed.");
+    }
+    const updated = { ...next };
+    const db = getDb();
+    const index = db.products.findIndex((product) => product.id === id);
+    if (index >= 0) db.products[index] = updated;
+    else db.products.push(updated);
+    saveDb(db);
+    return { product: updated };
   }
 
   async function createTicketAsync(payload) {
