@@ -4,7 +4,7 @@ window.BlakeUI = (function () {
   let pendingAdd = null;
 
   function initTheme() {
-    const saved = localStorage.getItem("blake_theme") || "dark";
+    const saved = localStorage.getItem("blake_theme_v2") || "light";
     document.documentElement.classList.toggle("dark", saved === "dark");
     ensurePageLoader();
     initSeasonalEffects();
@@ -101,7 +101,7 @@ window.BlakeUI = (function () {
 
   function toggleTheme() {
     const isDark = document.documentElement.classList.toggle("dark");
-    localStorage.setItem("blake_theme", isDark ? "dark" : "light");
+    localStorage.setItem("blake_theme_v2", isDark ? "dark" : "light");
     const btn = document.getElementById("theme-toggle-btn");
     if (btn) btn.textContent = isDark ? "☀️" : "🌙";
   }
