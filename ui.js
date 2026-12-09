@@ -315,6 +315,57 @@ window.BlakeUI = (function () {
 
     ensureModalsAndDrawer();
     ensureScrollTopButton();
+    ensureSupportBubble();
+  }
+
+  function ensureSupportBubble() {
+    const existing = document.getElementById("support-float");
+    if (window.location.pathname.toLowerCase().endsWith("/admin.html") || window.BlakeStore?.isAdminLoggedIn?.()) {
+      existing?.remove();
+      return;
+    }
+    if (existing) return;
+
+    const cfg = window.BLAKE_CONFIG || {};
+    const support = document.createElement("div");
+    support.id = "support-float";
+    support.innerHTML = `
+      <section class="support-float-panel" id="support-float-panel" aria-label="Blake Global customer support" aria-hidden="true">
+        <div class="support-float-head">
+          <div class="support-float-avatar" aria-hidden="true">BG</div>
+          <div class="support-float-heading">
+            <strong>Blake Global Support</strong>
+            <span><i></i> Here to help you</span>
+          </div>
+          <button type="button" class="support-float-close" id="support-float-close" aria-label="Close support panel">×</button>
+        </div>
+        <div class="support-float-body">
+          <div class="support-float-message">Hello! 👋 Need help with an order, payment, product, or delivery?</div>
+          <a class="support-float-action" href="dashboard.html?tab=tickets">🎫 Open a Support Ticket</a>
+          <a class="support-float-whatsapp" href="${cfg.WHATSAPP_LINK || "https://wa.me/94706074840"}" target="_blank" rel="noopener noreferrer">WhatsApp us ↗</a>
+          <p>Your support tickets and replies will be available in your customer dashboard.</p>
+        </div>
+      </section>
+      <button type="button" class="support-float-trigger" id="support-float-trigger" aria-label="Open Blake Global Support" aria-expanded="false" aria-controls="support-float-panel">
+        <span class="support-float-trigger-icon" aria-hidden="true">✉</span>
+        <span class="support-float-trigger-label">Need Help?</span>
+      </button>
+    `;
+    document.body.appendChild(support);
+
+    const trigger = document.getElementById("support-float-trigger");
+    const panel = document.getElementById("support-float-panel");
+    const close = document.getElementById("support-float-close");
+    const setOpen = (open) => {
+      support.classList.toggle("open", open);
+      trigger.setAttribute("aria-expanded", String(open));
+      panel.setAttribute("aria-hidden", String(!open));
+    };
+    trigger.addEventListener("click", () => setOpen(!support.classList.contains("open")));
+    close.addEventListener("click", () => setOpen(false));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setOpen(false);
+    });
   }
 
   function ensureScrollTopButton() {
