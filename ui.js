@@ -363,10 +363,20 @@ window.BlakeUI = (function () {
       });
       document.getElementById("close-signin-modal").addEventListener("click", () => modal.classList.remove("open"));
 
-      document.getElementById("sb-google-btn")?.addEventListener("click", async () => {
-        const ok = await window.BlakeStore.signInWithSupabaseGoogle();
-        if (!ok) {
-          showToast("Add SUPABASE_URL & SUPABASE_ANON_KEY in config.js for live Google Sign-In.", "info");
+      document.getElementById("sb-google-btn")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        if (!button || button.disabled) return;
+        const originalContent = button.innerHTML;
+        button.disabled = true;
+        button.textContent = "Connecting to Google...";
+        try {
+          await window.BlakeStore.signInWithSupabaseGoogle();
+        } catch (error) {
+          console.error("Blake Global Google Sign-In failed:", error);
+          showToast("Google Sign-In failed: " + (error?.message || "Please try again."), "error");
+        } finally {
+          button.disabled = false;
+          button.innerHTML = originalContent;
         }
       });
     }
