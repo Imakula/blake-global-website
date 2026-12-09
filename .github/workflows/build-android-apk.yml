@@ -1,0 +1,65 @@
+name: Build Blake Global Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blake-global-android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apk/package.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android app dependencies
+        working-directory: apk
+        run: npm install
+
+      - name: Generate Android project
+        working-directory: apk
+        run: npx cap add android
+
+      - name: Sync Capacitor plugins
+        working-directory: apk
+        run: npx cap sync android
+
+      - name: Configure Google Sign-In deep link
+        working-directory: apk
+        run: node scripts/configure-android.mjs
+
+      - name: Build debug APK
+        working-directory: apk/android
+        run: ./gradlew assembleDebug
+
+      - name: Upload Blake Global APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: blake-global-google-signin-apk
+          path: apk/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
