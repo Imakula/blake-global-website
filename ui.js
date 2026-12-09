@@ -320,7 +320,7 @@ window.BlakeUI = (function () {
 
   function ensureSupportBubble() {
     const existing = document.getElementById("support-float");
-    if (window.BlakeStore?.isAdminLoggedIn?.()) {
+    if (window.location.pathname.toLowerCase().endsWith("/admin.html") || window.BlakeStore?.isAdminLoggedIn?.()) {
       existing?.remove();
       return;
     }
