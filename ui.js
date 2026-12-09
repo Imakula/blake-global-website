@@ -374,10 +374,22 @@ window.BlakeUI = (function () {
 
   function ensureMobileBottomNav() {
     const isAdminPage = window.location.pathname.toLowerCase().endsWith("/admin.html");
-    if (isAdminPage || window.BlakeStore?.isAdminLoggedIn?.()) {
+    const isAdminAccount = Boolean(window.BlakeStore?.isAdminLoggedIn?.());
+
+    // Keep customer navigation available through sign-in and sign-out.
+    // Only the Admin Console page or a recognized admin account hides it.
+    if (isAdminPage || isAdminAccount) {
       document.getElementById("mobile-bottom-nav")?.remove();
       return;
     }
+
+    if (!window.__blakeMobileNavAuthListener) {
+      window.__blakeMobileNavAuthListener = true;
+      window.addEventListener("blake:auth-changed", () => {
+        ensureMobileBottomNav();
+      });
+    }
+
     if (document.getElementById("mobile-bottom-nav")) return;
 
     const currentPath = window.location.pathname.split("/").pop() || "index.html";
