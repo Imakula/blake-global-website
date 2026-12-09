@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 
 const manifestPath = "android/app/src/main/AndroidManifest.xml";
 if (!fs.existsSync(manifestPath)) {
@@ -6,17 +7,13 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 let manifest = fs.readFileSync(manifestPath, "utf8");
-if (manifest.includes('android:scheme="com.blakeglobal.app"')) {
-  console.log("Blake Global OAuth deep link already configured.");
-  process.exit(0);
-}
+if (!manifest.includes('android:scheme="com.blakeglobal.app"')) {
+  const activityOpen = /<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
+  if (!activityOpen.test(manifest)) {
+    throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
+  }
 
-const activityOpen = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
-if (!activityOpen.test(manifest)) {
-  throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
-}
-
-const intentFilter = `
+  const intentFilter = `
             <intent-filter android:label="Blake Global Google Sign-In">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -24,6 +21,71 @@ const intentFilter = `
                 <data android:scheme="com.blakeglobal.app" android:host="auth" android:path="/callback" />
             </intent-filter>`;
 
-manifest = manifest.replace(activityOpen, (match) => match + intentFilter);
-fs.writeFileSync(manifestPath, manifest);
-console.log("Configured Blake Global Google Sign-In deep link.");
+  manifest = manifest.replace(activityOpen, (match) => match + intentFilter);
+  fs.writeFileSync(manifestPath, manifest);
+  console.log("Configured Blake Global Google Sign-In deep link.");
+} else {
+  console.log("Blake Global OAuth deep link already configured.");
+}
+
+// Keep the Android status bar outside the website WebView and make its
+// time, signal and battery icons readable on a white status-bar background.
+const javaPath = "android/app/src/main/java/com/blakeglobal/app/MainActivity.java";
+if (!fs.existsSync(javaPath)) {
+  throw new Error("Could not find generated MainActivity.java.");
+}
+
+let java = fs.readFileSync(javaPath, "utf8");
+if (!java.includes("WindowInsetsCompat.Type.statusBars()")) {
+  const packageLine = /^(package\\s+[^;]+;\\s*)/m;
+  if (!packageLine.test(java)) {
+    throw new Error("Could not find package declaration in MainActivity.java.");
+  }
+
+  java = java.replace(packageLine, `$1
+
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+`);
+
+  java = java.replace(
+    /public class MainActivity extends BridgeActivity\\s*\\{\\s*\\}/m,
+    `public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        getWindow().setStatusBarColor(Color.WHITE);
+        WindowInsetsControllerCompat controller =
+            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(true);
+
+        View content = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {
+            Insets statusBar = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());
+            view.setPadding(
+                view.getPaddingLeft(),
+                statusBar.top,
+                view.getPaddingRight(),
+                view.getPaddingBottom()
+            );
+            return windowInsets;
+        });
+    }
+}`
+  );
+
+  if (!java.includes("WindowInsetsCompat.Type.statusBars()")) {
+    throw new Error("Could not safely configure Android status-bar insets in MainActivity.java.");
+  }
+
+  fs.writeFileSync(javaPath, java);
+  console.log("Configured Android status-bar spacing and readable system icons.");
+} else {
+  console.log("Android status-bar spacing is already configured.");
+}
