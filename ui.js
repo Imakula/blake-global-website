@@ -125,6 +125,8 @@ window.BlakeUI = (function () {
     const user = window.BlakeStore.getUser();
     const cart = window.BlakeStore.getCart();
     const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
+    const mobileCartCount = document.getElementById("mobile-bottom-cart-count");
+    if (mobileCartCount) mobileCartCount.textContent = String(cartCount);
     const notifs = window.BlakeStore.getUserNotifications();
     const unread = notifs.filter((n) => !n.isRead).length;
     const isDark = document.documentElement.classList.contains("dark");
@@ -593,7 +595,12 @@ window.BlakeUI = (function () {
 
     body.querySelectorAll(".cart-qty-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        window.BlakeStore.updateCartQty(btn.dataset.id, Number(btn.dataset.q));
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const nextCart = window.BlakeStore.updateCartQty(btn.dataset.id, Number(btn.dataset.q));
+        const nextCount = nextCart.reduce((sum, item) => sum + item.quantity, 0);
+        const mobileCount = document.getElementById("mobile-bottom-cart-count");
+        if (mobileCount) mobileCount.textContent = String(nextCount);
         renderCartDrawer();
         renderHeaderFooter();
       });
