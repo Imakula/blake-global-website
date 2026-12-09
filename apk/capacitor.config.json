@@ -1,0 +1,16 @@
+{
+  "appId": "com.blakeglobal.app",
+  "appName": "Blake Global",
+  "webDir": "www",
+  "server": {
+    "url": "https://blakegloballtd.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "blakegloballtd.com",
+      "www.blakegloballtd.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
