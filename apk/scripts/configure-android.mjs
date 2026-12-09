@@ -11,7 +11,7 @@ if (manifest.includes('android:scheme="com.blakeglobal.app"')) {
   process.exit(0);
 }
 
-const activityOpen = /<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
+const activityOpen = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
 if (!activityOpen.test(manifest)) {
   throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
 }
