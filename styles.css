@@ -1729,3 +1729,9 @@ html, body, img {
 @media (max-width: 520px) {
   #protected-content-notice { padding: 12px 14px; border-radius: 16px; }
 }
+
+
+/* Mobile: bottom navigation owns the cart entry; avoid duplicate cart button in header */
+@media (max-width: 768px) {
+  #cart-open-btn { display: none !important; }
+}
