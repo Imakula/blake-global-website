@@ -70,6 +70,8 @@ window.BlakeStore = (function () {
 
   function signOutGoogle() {
     localStorage.removeItem(USER_KEY);
+    const sb = getSupabaseClient();
+    if (sb) sb.auth.signOut().catch((error) => console.warn("Supabase sign-out failed:", error));
   }
 
   function getCart() {
@@ -423,6 +425,18 @@ window.BlakeStore = (function () {
     app.getLaunchUrl().then((launch) => {
       if (launch?.url) finishNativeGoogleSignIn(launch.url, sb);
     }).catch(() => {});
+
+    if (!nativeSessionRestoreStarted) {
+      nativeSessionRestoreStarted = true;
+      sb.auth.getUser().then(({ data }) => {
+        if (data?.user?.email) {
+          const meta = data.user.user_metadata || {};
+          signInGoogle(data.user.email, meta.full_name || meta.name || "");
+          window.dispatchEvent(new Event("blake-auth-session-restored"));
+          window.BlakeUI?.renderHeaderFooter?.();
+        }
+      }).catch(() => {});
+    }
   }
 
   function getSupabaseClient() {
