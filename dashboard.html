@@ -44,6 +44,10 @@
         const db = window.BlakeStore.getDb();
         const orders = db.orders.filter((o) => o.userEmail.toLowerCase() === user.email.toLowerCase());
         const tickets = db.tickets.filter((t) => t.userEmail.toLowerCase() === user.email.toLowerCase());
+        const isAdmin = window.BlakeStore.isAdminLoggedIn();
+        const ticketsTab = !isAdmin
+          ? `<button type="button" class="btn ${tab === "tickets" ? "btn-primary" : "btn-outline"} dash-tab" data-tab="tickets">🎫 Support Tickets (${tickets.length})</button>`
+          : "";
         const notifs = window.BlakeStore.getUserNotifications();
         const unread = notifs.filter((n) => !n.isRead).length;
 
@@ -55,7 +59,7 @@
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
               <button type="button" class="btn ${tab === "orders" ? "btn-primary" : "btn-outline"} dash-tab" data-tab="orders">📦 Orders &amp; Tracking (${orders.length})</button>
-${!window.BlakeStore.isAdminLoggedIn() ? `              <button type="button" class="btn ${tab === "tickets" ? "btn-primary" : "btn-outline"} dash-tab" data-tab="tickets">🎫 Support Tickets (${tickets.length})</button>` : ""}
+${ticketsTab}
               <button type="button" class="btn ${tab === "notifications" ? "btn-primary" : "btn-outline"} dash-tab" data-tab="notifications">🔔 Notifications (${unread})</button>
             </div>
           </div>
