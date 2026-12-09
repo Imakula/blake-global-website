@@ -393,11 +393,14 @@ window.BlakeStore = (function () {
 
   async function signInWithSupabaseGoogle() {
     const sb = getSupabaseClient();
-    if (!sb) return false;
-    await sb.auth.signInWithOAuth({
+    if (!sb) {
+      throw new Error("Supabase client is unavailable. Check the Supabase URL, publishable key, and Supabase JS connection.");
+    }
+    const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin + window.location.pathname }
     });
+    if (error) throw error;
     return true;
   }
 
