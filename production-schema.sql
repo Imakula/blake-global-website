@@ -816,6 +816,9 @@ begin
   if v_user_id is null or v_email = '' then
     raise exception 'Please sign in with Google before opening a support ticket';
   end if;
+  if v_email in ('admin.blakegloballtd@gmail.com', 'vihangaimakula167@gmail.com') then
+    raise exception 'Admin accounts cannot open support tickets';
+  end if;
   if length(v_subject) = 0 or length(v_subject) > 180 then
     raise exception 'Subject must contain 1 to 180 characters';
   end if;
