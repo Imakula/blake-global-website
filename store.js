@@ -373,12 +373,18 @@ window.BlakeStore = (function () {
   let nativeSessionRestoreStarted = false;
   const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
 
+  function getBlakeNativePlugin(name) {
+    const cap = window.Capacitor;
+    if (!cap?.isNativePlatform?.()) return null;
+    // Capacitor 7 exposes registerPlugin() on the global runtime. Register
+    // the native plugin proxy because this app loads its UI from server.url
+    // rather than importing plugin modules into a bundled web application.
+    return cap.Plugins?.[name] ||
+      (typeof cap.registerPlugin === "function" ? cap.registerPlugin(name) : null);
+  }
+
   function isBlakeNativeApp() {
-    return !!(
-      window.Capacitor?.isNativePlatform?.() &&
-      window.Capacitor?.Plugins?.App &&
-      window.Capacitor?.Plugins?.Browser
-    );
+    return !!window.Capacitor?.isNativePlatform?.();
   }
 
   async function finishNativeGoogleSignIn(callbackUrl, sb) {
@@ -406,12 +412,12 @@ window.BlakeStore = (function () {
         const meta = data.user.user_metadata || {};
         signInGoogle(data.user.email, meta.full_name || meta.name || "");
       }
-      try { await window.Capacitor.Plugins.Browser.close(); } catch {}
+      try { await getBlakeNativePlugin("Browser")?.close(); } catch {}
       window.location.reload();
       return true;
     } catch (error) {
       console.error("Blake Global native Google callback failed:", error);
-      try { await window.Capacitor.Plugins.Browser.close(); } catch {}
+      try { await getBlakeNativePlugin("Browser")?.close(); } catch {}
       alert("Google Sign-In could not be completed. Please try again.");
       return false;
     }
@@ -420,7 +426,11 @@ window.BlakeStore = (function () {
   function setupNativeAuthListeners(sb) {
     if (!isBlakeNativeApp() || nativeAuthListenersReady) return;
     nativeAuthListenersReady = true;
-    const app = window.Capacitor.Plugins.App;
+    const app = getBlakeNativePlugin("App");
+    if (!app) {
+      console.error("Blake Global: Capacitor App plugin is unavailable.");
+      return;
+    }
     app.addListener("appUrlOpen", ({ url }) => finishNativeGoogleSignIn(url, sb));
     app.getLaunchUrl().then((launch) => {
       if (launch?.url) finishNativeGoogleSignIn(launch.url, sb);
@@ -485,7 +495,9 @@ window.BlakeStore = (function () {
       });
       if (error) throw error;
       if (!data?.url) throw new Error("Google did not return an authorization URL.");
-      await window.Capacitor.Plugins.Browser.open({ url: data.url });
+      const browser = getBlakeNativePlugin("Browser");
+      if (!browser) throw new Error("The Android browser plugin is unavailable. Please update the app.");
+      await browser.open({ url: data.url });
       return true;
     }
 
