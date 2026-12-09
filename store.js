@@ -267,7 +267,7 @@ window.BlakeStore = (function () {
 
   function createTicket({ subject, category, orderNumber, priority, message }) {
     const user = getUser();
-    if (!user) return null;
+    if (!user || isAdminLoggedIn()) return null;
     const db = getDb();
     const now = new Date().toISOString();
     const ticket = {
@@ -838,6 +838,7 @@ window.BlakeStore = (function () {
   }
 
   async function createTicketAsync(payload) {
+    if (isAdminLoggedIn()) return { error: "Admin accounts cannot open support tickets. Please use the Admin Console to manage customer tickets." };
     const sb = getSupabaseClient();
     if (!sb) return { error: "Secure support-ticket service is unavailable. Please try again." };
     const subject = String(payload.subject || "").trim();
