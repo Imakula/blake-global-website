@@ -316,6 +316,8 @@ window.BlakeUI = (function () {
     ensureModalsAndDrawer();
     ensureScrollTopButton();
     ensureSupportBubble();
+    ensureMobileBottomNav();
+    ensureRightClickProtection();
   }
 
   function ensureSupportBubble() {
@@ -366,6 +368,57 @@ window.BlakeUI = (function () {
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") setOpen(false);
     });
+  }
+
+  function ensureMobileBottomNav() {
+    const isAdminPage = window.location.pathname.toLowerCase().endsWith("/admin.html");
+    if (isAdminPage || window.BlakeStore?.isAdminLoggedIn?.()) {
+      document.getElementById("mobile-bottom-nav")?.remove();
+      return;
+    }
+    if (document.getElementById("mobile-bottom-nav")) return;
+
+    const currentPath = window.location.pathname.split("/").pop() || "index.html";
+    const isHome = currentPath === "index.html" || currentPath === "";
+    const isShop = isHome && window.location.hash === "#products";
+    const isCart = false;
+    const isAccount = currentPath === "dashboard.html";
+    const nav = document.createElement("nav");
+    nav.id = "mobile-bottom-nav";
+    nav.className = "mobile-bottom-nav";
+    nav.setAttribute("aria-label", "Mobile navigation");
+    nav.innerHTML = `
+      <a href="index.html#home" class="mobile-bottom-item ${isHome && !isShop ? "active" : ""}" aria-label="Home">
+        <span class="mobile-bottom-icon" aria-hidden="true">⌂</span><span>Home</span>
+      </a>
+      <a href="index.html#products" class="mobile-bottom-item ${isShop ? "active" : ""}" aria-label="Shop">
+        <span class="mobile-bottom-icon" aria-hidden="true">▦</span><span>Shop</span>
+      </a>
+      <button type="button" class="mobile-bottom-item" id="mobile-bottom-cart" aria-label="Cart">
+        <span class="mobile-bottom-icon" aria-hidden="true">▢</span><span>Cart</span>
+        <span class="mobile-bottom-count" id="mobile-bottom-cart-count">${window.BlakeStore.getCart().reduce((sum, item) => sum + item.quantity, 0)}</span>
+      </button>
+      <a href="dashboard.html" class="mobile-bottom-item ${isAccount ? "active" : ""}" aria-label="Account">
+        <span class="mobile-bottom-icon" aria-hidden="true">♙</span><span>Account</span>
+      </a>
+    `;
+    document.body.appendChild(nav);
+    document.getElementById("mobile-bottom-cart")?.addEventListener("click", () => {
+      document.getElementById("cart-open-btn")?.click();
+    });
+    window.addEventListener("hashchange", () => {
+      const shopActive = window.location.hash === "#products";
+      nav.querySelectorAll(".mobile-bottom-item").forEach((item) => item.classList.remove("active"));
+      nav.querySelector(shopActive ? 'a[href="index.html#products"]' : 'a[href="index.html#home"]')?.classList.add("active");
+    });
+  }
+
+  function ensureRightClickProtection() {
+    if (window.__blakeRightClickProtectionInstalled) return;
+    window.__blakeRightClickProtectionInstalled = true;
+    document.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    }, true);
   }
 
   function ensureScrollTopButton() {
