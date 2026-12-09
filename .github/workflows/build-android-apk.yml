@@ -9,7 +9,7 @@ on:
       - '**'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: blake-global-android-apk
@@ -63,3 +63,16 @@ jobs:
           path: apk/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Save APK inside apk folder on main
+        run: |
+          cp apk/android/app/build/outputs/apk/debug/app-debug.apk apk/Blake-Global.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk/Blake-Global.apk
+          if git diff --cached --quiet; then
+            echo "APK is already up to date."
+          else
+            git commit -m "Add latest Blake Global APK [skip ci]"
+            git push
+          fi
