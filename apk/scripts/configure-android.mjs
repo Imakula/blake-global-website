@@ -6,12 +6,12 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 let manifest = fs.readFileSync(manifestPath, "utf8");
-if (!manifest.includes('android:scheme="com.blakeglobal.app"')) {
-  const activityOpen = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
-  if (!activityOpen.test(manifest)) {
-    throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
-  }
+const activityOpen = /<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>/m;
+if (!activityOpen.test(manifest)) {
+  throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
+}
 
+if (!manifest.includes('android:scheme="com.blakeglobal.app"')) {
   const intentFilter = [
     '            <intent-filter android:label="Blake Global Google Sign-In">',
     '                <action android:name="android.intent.action.VIEW" />',
@@ -19,65 +19,76 @@ if (!manifest.includes('android:scheme="com.blakeglobal.app"')) {
     '                <category android:name="android.intent.category.BROWSABLE" />',
     '                <data android:scheme="com.blakeglobal.app" android:host="auth" android:path="/callback" />',
     '            </intent-filter>'
-  ].join("\n");
-
-  manifest = manifest.replace(activityOpen, (match) => match + "\n" + intentFilter);
-  fs.writeFileSync(manifestPath, manifest);
+  ].join("\\n");
+  manifest = manifest.replace(activityOpen, (match) => match + "\\n" + intentFilter);
   console.log("Configured Blake Global Google Sign-In deep link.");
-} else {
-  console.log("Blake Global OAuth deep link already configured.");
 }
 
-// Keep Android's status bar separate from the WebView content.
+if (!/android:windowSoftInputMode=/.test(manifest.match(activityOpen)?.[0] || "")) {
+  manifest = manifest.replace(activityOpen, (match) =>
+    match.replace(/>$/, ' android:windowSoftInputMode="adjustResize">')
+  );
+}
+fs.writeFileSync(manifestPath, manifest);
+
+// Draw the WebView between the Android status and navigation bars.
+// Applying both insets keeps fixed bottom navigation and checkout controls visible.
 const javaPath = "android/app/src/main/java/com/blakeglobal/app/MainActivity.java";
 if (!fs.existsSync(javaPath)) {
   throw new Error("Could not find generated MainActivity.java.");
 }
 
 let java = fs.readFileSync(javaPath, "utf8");
-if (!java.includes("WindowInsetsCompat.Type.statusBars()")) {
-  const packageLine = /^(package\s+[^;]+;\s*)/m;
-  if (!packageLine.test(java)) {
-    throw new Error("Could not find package declaration in MainActivity.java.");
-  }
-
-  java = java.replace(packageLine, "$1\n\n" + [
-    "import android.graphics.Color;",
-    "import android.os.Bundle;",
-    "import android.view.View;",
-    "import androidx.core.graphics.Insets;",
-    "import androidx.core.view.ViewCompat;",
-    "import androidx.core.view.WindowInsetsCompat;",
-    "import androidx.core.view.WindowInsetsControllerCompat;"
-  ].join("\n") + "\n");
-
-  const classPattern = /public class MainActivity extends BridgeActivity\s*\{\s*\}/m;
-  const classBody = [
-    "public class MainActivity extends BridgeActivity {",
-    "    @Override",
-    "    public void onCreate(Bundle savedInstanceState) {",
-    "        super.onCreate(savedInstanceState);",
-    "        getWindow().setStatusBarColor(Color.WHITE);",
-    "        WindowInsetsControllerCompat controller =",
-    "            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());",
-    "        controller.setAppearanceLightStatusBars(true);",
-    "        View content = findViewById(android.R.id.content);",
-    "        ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {",
-    "            Insets statusBar = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());",
-    "            view.setPadding(view.getPaddingLeft(), statusBar.top,",
-    "                view.getPaddingRight(), view.getPaddingBottom());",
-    "            return windowInsets;",
-    "        });",
-    "    }",
-    "}"
-  ].join("\n");
-
-  if (!classPattern.test(java)) {
-    throw new Error("Could not safely locate the default MainActivity class.");
-  }
-  java = java.replace(classPattern, classBody);
-  fs.writeFileSync(javaPath, java);
-  console.log("Configured Android status-bar spacing and readable system icons.");
-} else {
-  console.log("Android status-bar spacing is already configured.");
+const packageLine = /^(package\\s+[^;]+;\\s*)/m;
+if (!packageLine.test(java)) {
+  throw new Error("Could not find package declaration in MainActivity.java.");
 }
+
+const classPattern = /public class MainActivity extends BridgeActivity\\s*\\{\\s*\\}/m;
+if (!classPattern.test(java)) {
+  throw new Error("Could not safely locate the default MainActivity class.");
+}
+
+java = java.replace(packageLine, "$1\\n\\n" + [
+  "import android.graphics.Color;",
+  "import android.os.Bundle;",
+  "import android.view.View;",
+  "import androidx.core.graphics.Insets;",
+  "import androidx.core.view.ViewCompat;",
+  "import androidx.core.view.WindowCompat;",
+  "import androidx.core.view.WindowInsetsCompat;",
+  "import androidx.core.view.WindowInsetsControllerCompat;"
+].join("\\n") + "\\n");
+
+const classBody = [
+  "public class MainActivity extends BridgeActivity {",
+  "    @Override",
+  "    public void onCreate(Bundle savedInstanceState) {",
+  "        super.onCreate(savedInstanceState);",
+  "        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);",
+  "        getWindow().setStatusBarColor(Color.WHITE);",
+  "        getWindow().setNavigationBarColor(Color.WHITE);",
+  "        WindowInsetsControllerCompat controller =",
+  "            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());",
+  "        controller.setAppearanceLightStatusBars(true);",
+  "        controller.setAppearanceLightNavigationBars(true);",
+  "        View content = findViewById(android.R.id.content);",
+  "        final int baseLeft = content.getPaddingLeft();",
+  "        final int baseTop = content.getPaddingTop();",
+  "        final int baseRight = content.getPaddingRight();",
+  "        final int baseBottom = content.getPaddingBottom();",
+  "        ViewCompat.setOnApplyWindowInsetsListener(content, (view, windowInsets) -> {",
+  "            Insets systemBars = windowInsets.getInsets(",
+  "                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());",
+  "            view.setPadding(baseLeft + systemBars.left, baseTop + systemBars.top,",
+  "                baseRight + systemBars.right, baseBottom + systemBars.bottom);",
+  "            return windowInsets;",
+  "        });",
+  "        ViewCompat.requestApplyInsets(content);",
+  "    }",
+  "}"
+].join("\\n");
+
+java = java.replace(classPattern, classBody);
+fs.writeFileSync(javaPath, java);
+console.log("Configured Android top/bottom safe areas and keyboard resize.");
