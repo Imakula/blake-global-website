@@ -503,6 +503,51 @@ window.BlakeStore = (function () {
     }
   }
 
+  async function ensureNativeAppUrlListener(sb) {
+    if (!isBlakeNativeApp()) return true;
+    if (nativeAppUrlListenerReady && typeof nativeAppUrlListenerReady.then === "function") {
+      const ready = await nativeAppUrlListenerReady;
+      if (ready) return true;
+    }
+    const app = getBlakeNativePlugin("App");
+    if (!app || typeof app.addListener !== "function") {
+      lastNativeCallbackEvent = "app-plugin-not-ready";
+      throw new Error("Android App plugin is not available yet. Please try again.");
+    }
+    // Keep one in-flight registration promise; reset it on failure so a
+    // later tap can retry instead of being permanently blocked.
+    if (!nativeAppUrlListenerReady || !(nativeAppUrlListenerReady instanceof Promise)) {
+      nativeAppUrlListenerReady = Promise.resolve()
+        .then(() => app.addListener("appUrlOpen", ({ url }) => {
+          lastNativeCallbackEvent = url?.startsWith(NATIVE_AUTH_REDIRECT)
+            ? "app-url-open:matched" : "app-url-open:unmatched";
+          finishNativeGoogleSignIn(url, sb);
+        }))
+        .then(() => {
+          lastNativeCallbackEvent = "listener-ready";
+          return true;
+        })
+        .catch((error) => {
+          nativeAppUrlListenerReady = null;
+          lastNativeCallbackEvent = "listener-registration-failed";
+          throw error;
+        });
+    }
+    await nativeAppUrlListenerReady;
+    try {
+      const launch = await app.getLaunchUrl?.();
+      if (launch?.url) {
+        lastNativeCallbackEvent = launch.url.startsWith(NATIVE_AUTH_REDIRECT)
+          ? "launch-url:matched" : "launch-url:unmatched";
+        await finishNativeGoogleSignIn(launch.url, sb);
+      }
+    } catch (error) {
+      lastNativeCallbackEvent = "launch-url-check-failed";
+      console.warn("Blake Global: launch URL check failed.", error);
+    }
+    return true;
+  }
+
   function setupNativeAuthListeners(sb) {
     if (!isBlakeNativeApp() || nativeAuthListenersReady) return;
     nativeAuthListenersReady = true;
@@ -529,37 +574,11 @@ window.BlakeStore = (function () {
       }
     });
 
-    const app = getBlakeNativePlugin("App");
-    if (!app) {
-      console.warn("Blake Global: Capacitor App plugin is unavailable; auth-state restoration remains enabled.");
-      return;
-    }
-    // Do not allow the OAuth browser to open until Android has confirmed
-    // that the deep-link listener is registered. This prevents a fast OAuth
-    // redirect from arriving before appUrlOpen is subscribed.
-    nativeAppUrlListenerReady = app.addListener("appUrlOpen", ({ url }) => {
-      lastNativeCallbackEvent = url?.startsWith(NATIVE_AUTH_REDIRECT)
-        ? "app-url-open:matched"
-        : "app-url-open:unmatched";
-      finishNativeGoogleSignIn(url, sb);
-    }).then(() => {
-      lastNativeCallbackEvent = "listener-ready";
-      return true;
-    }).catch((error) => {
-      lastNativeCallbackEvent = "listener-registration-failed";
-      console.warn("Blake Global: app URL listener registration failed.", error);
-      return false;
-    });
-    app.getLaunchUrl().then((launch) => {
-      if (launch?.url) {
-        lastNativeCallbackEvent = launch.url.startsWith(NATIVE_AUTH_REDIRECT)
-          ? "launch-url:matched"
-          : "launch-url:unmatched";
-        finishNativeGoogleSignIn(launch.url, sb);
-      }
-    }).catch((error) => {
-      lastNativeCallbackEvent = "launch-url-check-failed";
-      console.warn("Blake Global: launch URL check failed.", error);
+    // Register the deep-link listener lazily when the Capacitor bridge is
+    // actually available. The remote website can create the Supabase client
+    // before Capacitor has finished exposing its App plugin.
+    ensureNativeAppUrlListener(sb).catch((error) => {
+      console.warn("Blake Global: deferred app URL listener registration failed.", error);
     });
   }
 
@@ -672,11 +691,9 @@ window.BlakeStore = (function () {
     }
 
     if (isBlakeNativeApp()) {
-      // Ensure the Android deep-link callback is listening before starting OAuth.
-      const listenerReady = await nativeAppUrlListenerReady;
-      if (!listenerReady) {
-        throw new Error("Android sign-in callback listener is not ready. Please close and reopen the app.");
-      }
+      // Ensure the deep-link listener, including late Capacitor bridge startup,
+      // is ready before opening the external OAuth browser.
+      await ensureNativeAppUrlListener(sb);
       const { data, error } = await sb.auth.signInWithOAuth({
         provider: "google",
         options: {
