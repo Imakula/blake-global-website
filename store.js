@@ -373,6 +373,8 @@ window.BlakeStore = (function () {
   let nativeSessionRestoreStarted = false;
   let lastNativeAuthEvent = "not-seen";
   const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
+  // Match the Supabase project's default storage key explicitly.
+  const SUPABASE_AUTH_STORAGE_KEY = "sb-cxsmuwfqwhtudwsdvhcg-auth-token";
 
   const nativePluginCache = Object.create(null);
 
@@ -398,40 +400,54 @@ window.BlakeStore = (function () {
   function getNativeAuthStorage() {
     return {
       async getItem(key) {
+        // Prefer the WebView copy first: it is written before the native mirror.
+        try {
+          const localValue = window.localStorage.getItem(key);
+          if (localValue != null) return localValue;
+        } catch (error) {
+          console.warn("Blake Global: WebView session read failed.", error);
+        }
+
         if (isBlakeNativeApp()) {
           const preferences = getBlakeNativePlugin("Preferences");
           if (preferences) {
             try {
               const stored = await preferences.get({ key });
-              if (stored?.value != null) return stored.value;
-              // One-time migration from sessions saved by older APK builds.
-              const legacy = window.localStorage.getItem(key);
-              if (legacy != null) {
-                await preferences.set({ key, value: legacy });
-                return legacy;
+              if (stored?.value != null) {
+                try { window.localStorage.setItem(key, stored.value); } catch {}
+                return stored.value;
               }
-              return null;
             } catch (error) {
               console.warn("Blake Global: native session storage read failed.", error);
             }
           }
         }
-        return window.localStorage.getItem(key);
+        return null;
       },
       async setItem(key, value) {
         const cleanValue = String(value);
-        // Always commit the WebView copy first. A temporary native bridge
-        // failure must not abort Supabase's session write.
-        window.localStorage.setItem(key, cleanValue);
+        let localSaved = false;
+        try {
+          window.localStorage.setItem(key, cleanValue);
+          localSaved = true;
+        } catch (error) {
+          console.warn("Blake Global: WebView session write failed.", error);
+        }
+
+        let nativeSaved = false;
         if (isBlakeNativeApp()) {
           const preferences = getBlakeNativePlugin("Preferences");
           if (preferences) {
             try {
               await preferences.set({ key, value: cleanValue });
+              nativeSaved = true;
             } catch (error) {
-              console.warn("Blake Global: native session write failed; WebView fallback retained.", error);
+              console.warn("Blake Global: native session write failed.", error);
             }
           }
+        }
+        if (!localSaved && !nativeSaved) {
+          throw new Error("Blake Global could not save the sign-in session on this device.");
         }
       },
       async removeItem(key) {
@@ -442,7 +458,7 @@ window.BlakeStore = (function () {
             catch (error) { console.warn("Blake Global: native session storage cleanup failed.", error); }
           }
         }
-        window.localStorage.removeItem(key);
+        try { window.localStorage.removeItem(key); } catch {}
       }
     };
   }
@@ -535,7 +551,7 @@ window.BlakeStore = (function () {
     let sessionError = false;
     let userError = false;
     try {
-      storageKey = sb?.auth?.storageKey || "";
+      storageKey = sb?.auth?.storageKey || SUPABASE_AUTH_STORAGE_KEY;
       if (storageKey) localKeyPresent = !!localStorage.getItem(storageKey);
     } catch {}
     if (native && preferences && storageKey) {
@@ -562,6 +578,8 @@ window.BlakeStore = (function () {
     }
     return {
       native,
+      supabaseLibraryAvailable: !!window.supabase?.createClient,
+      supabaseClientAvailable: !!sb,
       preferencesPlugin: !!preferences,
       browserPlugin: !!browser,
       appPlugin: !!app,
@@ -583,6 +601,7 @@ window.BlakeStore = (function () {
       supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
         auth: {
           storage: isBlakeNativeApp() ? getNativeAuthStorage() : window.localStorage,
+          storageKey: SUPABASE_AUTH_STORAGE_KEY,
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: !isBlakeNativeApp(),
