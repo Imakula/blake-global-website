@@ -609,6 +609,7 @@ window.BlakeStore = (function () {
 
   // Safe, temporary diagnostics: expose only booleans and event labels, never credentials.
   async function getAuthDiagnostics() {
+    try { await window.BlakeSupabaseReady; } catch {}
     const native = isBlakeNativeApp();
     const preferences = native ? getBlakeNativePlugin("Preferences") : null;
     const browser = native ? getBlakeNativePlugin("Browser") : null;
@@ -686,6 +687,10 @@ window.BlakeStore = (function () {
   }
 
   async function syncSupabaseSession() {
+    try { await window.BlakeSupabaseReady; } catch (error) {
+      console.warn("Blake Global: Supabase library could not be loaded.", error);
+      return null;
+    }
     const sb = getSupabaseClient();
     if (!sb) return null;
     try {
@@ -709,6 +714,9 @@ window.BlakeStore = (function () {
   }
 
   async function signInWithSupabaseGoogle() {
+    try { await window.BlakeSupabaseReady; } catch (error) {
+      throw new Error("Google Sign-In could not load the Supabase library. Please check your internet connection and try again.");
+    }
     const sb = getSupabaseClient();
     if (!sb) {
       throw new Error("Supabase client is unavailable. Check the Supabase URL, publishable key, and Supabase JS connection.");
