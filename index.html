@@ -7,6 +7,51 @@
   <link rel="icon" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script>
+    // Android-only Supabase CDN fallback. Normal browsers keep the existing loader.
+    (function () {
+      if (!window.Capacitor?.isNativePlatform?.()) {
+        window.BlakeSupabaseReady = Promise.resolve(true);
+        return;
+      }
+      window.BlakeSupabaseReady = new Promise((resolve, reject) => {
+        let settled = false;
+        let fallbackStarted = false;
+        const finishIfReady = () => {
+          if (!window.supabase?.createClient) return false;
+          if (!settled) { settled = true; resolve(true); }
+          return true;
+        };
+        const loadFallback = () => {
+          if (settled || fallbackStarted || finishIfReady()) return;
+          fallbackStarted = true;
+          const fallback = document.createElement("script");
+          fallback.src = "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js";
+          fallback.async = true;
+          fallback.onload = () => {
+            if (!finishIfReady() && !settled) {
+              settled = true;
+              reject(new Error("Android Supabase fallback loaded without the expected client library."));
+            }
+          };
+          fallback.onerror = () => {
+            if (!settled) {
+              settled = true;
+              reject(new Error("Could not load Supabase JS from the primary or fallback CDN."));
+            }
+          };
+          document.head.appendChild(fallback);
+        };
+        const primary = document.querySelector('script[src*="@supabase/supabase-js"]');
+        if (finishIfReady()) return;
+        if (primary) {
+          primary.addEventListener("load", () => { if (!finishIfReady()) loadFallback(); }, { once: true });
+          primary.addEventListener("error", loadFallback, { once: true });
+        } else loadFallback();
+        setTimeout(() => { if (!finishIfReady()) loadFallback(); }, 7000);
+      });
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 </head>
 <body>
