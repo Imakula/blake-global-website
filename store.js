@@ -372,6 +372,8 @@ window.BlakeStore = (function () {
   let nativeAuthListenersReady = false;
   let nativeSessionRestoreStarted = false;
   let lastNativeAuthEvent = "not-seen";
+  let nativeAppUrlListenerReady = Promise.resolve(false);
+  let lastNativeCallbackEvent = "not-seen";
   const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
   // Match the Supabase project's default storage key explicitly.
   const SUPABASE_AUTH_STORAGE_KEY = "sb-cxsmuwfqwhtudwsdvhcg-auth-token";
@@ -464,12 +466,15 @@ window.BlakeStore = (function () {
   }
   async function finishNativeGoogleSignIn(callbackUrl, sb) {
     if (!callbackUrl || !callbackUrl.startsWith(NATIVE_AUTH_REDIRECT)) return false;
+    lastNativeCallbackEvent = "callback-processing";
     try {
       const callback = new URL(callbackUrl);
       const code = callback.searchParams.get("code");
       if (code) {
+        lastNativeCallbackEvent = "code-exchange-started";
         const { error } = await sb.auth.exchangeCodeForSession(code);
         if (error) throw error;
+        lastNativeCallbackEvent = "code-exchange-complete";
       } else {
         const tokens = new URLSearchParams(callback.hash.replace(/^#/, ""));
         const access_token = tokens.get("access_token");
@@ -529,10 +534,33 @@ window.BlakeStore = (function () {
       console.warn("Blake Global: Capacitor App plugin is unavailable; auth-state restoration remains enabled.");
       return;
     }
-    app.addListener("appUrlOpen", ({ url }) => finishNativeGoogleSignIn(url, sb));
+    // Do not allow the OAuth browser to open until Android has confirmed
+    // that the deep-link listener is registered. This prevents a fast OAuth
+    // redirect from arriving before appUrlOpen is subscribed.
+    nativeAppUrlListenerReady = app.addListener("appUrlOpen", ({ url }) => {
+      lastNativeCallbackEvent = url?.startsWith(NATIVE_AUTH_REDIRECT)
+        ? "app-url-open:matched"
+        : "app-url-open:unmatched";
+      finishNativeGoogleSignIn(url, sb);
+    }).then(() => {
+      lastNativeCallbackEvent = "listener-ready";
+      return true;
+    }).catch((error) => {
+      lastNativeCallbackEvent = "listener-registration-failed";
+      console.warn("Blake Global: app URL listener registration failed.", error);
+      return false;
+    });
     app.getLaunchUrl().then((launch) => {
-      if (launch?.url) finishNativeGoogleSignIn(launch.url, sb);
-    }).catch((error) => console.warn("Blake Global: launch URL check failed.", error));
+      if (launch?.url) {
+        lastNativeCallbackEvent = launch.url.startsWith(NATIVE_AUTH_REDIRECT)
+          ? "launch-url:matched"
+          : "launch-url:unmatched";
+        finishNativeGoogleSignIn(launch.url, sb);
+      }
+    }).catch((error) => {
+      lastNativeCallbackEvent = "launch-url-check-failed";
+      console.warn("Blake Global: launch URL check failed.", error);
+    });
   }
 
 
@@ -590,7 +618,8 @@ window.BlakeStore = (function () {
       getSessionError: sessionError,
       getUserHasUser: userPresent,
       getUserError: userError,
-      lastAuthEvent: lastNativeAuthEvent
+      lastAuthEvent: lastNativeAuthEvent,
+      nativeCallbackEvent: lastNativeCallbackEvent
     };
   }
 
@@ -643,6 +672,11 @@ window.BlakeStore = (function () {
     }
 
     if (isBlakeNativeApp()) {
+      // Ensure the Android deep-link callback is listening before starting OAuth.
+      const listenerReady = await nativeAppUrlListenerReady;
+      if (!listenerReady) {
+        throw new Error("Android sign-in callback listener is not ready. Please close and reopen the app.");
+      }
       const { data, error } = await sb.auth.signInWithOAuth({
         provider: "google",
         options: {
