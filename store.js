@@ -374,14 +374,18 @@ window.BlakeStore = (function () {
   let lastNativeAuthEvent = "not-seen";
   const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
 
+  const nativePluginCache = Object.create(null);
+
   function getBlakeNativePlugin(name) {
     const cap = window.Capacitor;
     if (!cap?.isNativePlatform?.()) return null;
-    // Capacitor 7 exposes registerPlugin() on the global runtime. Register
-    // the native plugin proxy because this app loads its UI from server.url
-    // rather than importing plugin modules into a bundled web application.
-    return cap.Plugins?.[name] ||
+    if (nativePluginCache[name]) return nativePluginCache[name];
+    // Reuse one Capacitor 7 proxy per native plugin. The website is loaded
+    // remotely (server.url), so resolve the native bridge lazily and cache it.
+    const plugin = cap.Plugins?.[name] ||
       (typeof cap.registerPlugin === "function" ? cap.registerPlugin(name) : null);
+    if (plugin) nativePluginCache[name] = plugin;
+    return plugin;
   }
 
   function isBlakeNativeApp() {
@@ -416,14 +420,19 @@ window.BlakeStore = (function () {
       },
       async setItem(key, value) {
         const cleanValue = String(value);
+        // Always commit the WebView copy first. A temporary native bridge
+        // failure must not abort Supabase's session write.
+        window.localStorage.setItem(key, cleanValue);
         if (isBlakeNativeApp()) {
           const preferences = getBlakeNativePlugin("Preferences");
           if (preferences) {
-            await preferences.set({ key, value: cleanValue });
+            try {
+              await preferences.set({ key, value: cleanValue });
+            } catch (error) {
+              console.warn("Blake Global: native session write failed; WebView fallback retained.", error);
+            }
           }
         }
-        // Retain a WebView fallback for web builds and migration compatibility.
-        window.localStorage.setItem(key, cleanValue);
       },
       async removeItem(key) {
         if (isBlakeNativeApp()) {
