@@ -202,7 +202,7 @@
       window.BlakeUI.renderHeaderFooter();
 
       // Temporary APK-only Google Sign-In diagnostics. Open with ?authdiag=1.
-      if (new URLSearchParams(window.location.search).get("authdiag") === "1") {
+      if (new URLSearchParams(window.location.search).get("authdiag") === "1" || navigator.userAgent.includes("BlakeGlobalAPKDiag/1")) {
         const panel = document.createElement("section");
         panel.id = "blake-auth-diagnostics";
         panel.style.cssText = "position:fixed;z-index:999999;inset:12px 10px auto;padding:16px;background:#fff;color:#111;border:2px solid #2563eb;border-radius:12px;box-shadow:0 8px 32px #0005;max-height:75vh;overflow:auto;font:14px/1.5 system-ui";
