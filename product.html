@@ -98,7 +98,7 @@
             </div>
             ${p.warnings ? `<div style="margin-top:0.75rem;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:0.9rem;padding:0.85rem;font-size:0.8rem"><strong>Warning:</strong> ${p.warnings} (${p.allergens})</div>` : ""}
             ${ingredientUsageImages.length ? `<div class="ingredient-usage-gallery" aria-label="Ingredients and usage images">
-              ${ingredientUsageImages.slice(0, 2).map((src, index) => `<img src="${src}" alt="${p.name} ingredients and usage ${index + 1}" loading="lazy" decoding="async" onerror="this.closest('.ingredient-usage-gallery').style.display='none'" />`).join("")}
+              ${ingredientUsageImages.slice(0, 2).map((src, index) => `<img class="ingredient-usage-photo" tabindex="0" role="button" src="${src}" alt="${p.name} ingredients and usage ${index + 1}" loading="lazy" decoding="async" onerror="this.closest('.ingredient-usage-gallery').style.display='none'" />`).join("")}
             </div>` : ""}
           </div>
         </div>
@@ -118,6 +118,27 @@
       }
       bp.addEventListener("click", openLightbox);
       bp.addEventListener("keydown", (e) => { if (e.key === "Enter") openLightbox(); });
+      document.querySelectorAll(".ingredient-usage-photo").forEach((img) => {
+        const showFullImage = () => {
+          const ov = document.createElement("div");
+          ov.className = "benefit-lightbox";
+          const full = document.createElement("img");
+          full.src = img.src;
+          full.alt = img.alt;
+          const closeButton = document.createElement("button");
+          closeButton.type = "button";
+          closeButton.setAttribute("aria-label", "Close");
+          closeButton.textContent = "×";
+          ov.append(full, closeButton);
+          const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+          const onKey = (e) => { if (e.key === "Escape") close(); };
+          ov.addEventListener("click", close);
+          document.addEventListener("keydown", onKey);
+          document.body.appendChild(ov);
+        };
+        img.addEventListener("click", showFullImage);
+        img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showFullImage(); } });
+      });
 
       document.getElementById("qty-minus").addEventListener("click", () => {
         qty = Math.max(1, qty - 1);
