@@ -391,25 +391,46 @@ window.BlakeStore = (function () {
   // This survives WebView process termination and device/app restarts.
   function getNativeAuthStorage() {
     const preferences = getBlakeNativePlugin("Preferences");
-    if (!preferences) return window.localStorage;
+    // Keep a WebView copy as a reliable fallback. This is especially important
+    // when the app is loading its UI from the live website and a native plugin
+    // bridge is temporarily unavailable during OAuth startup or app resume.
     return {
       async getItem(key) {
-        const stored = await preferences.get({ key });
-        if (stored?.value != null) return stored.value;
-        // One-time migration for sessions created by older APK builds.
-        const legacy = window.localStorage.getItem(key);
-        if (legacy != null) {
-          await preferences.set({ key, value: legacy });
-          return legacy;
+        if (preferences) {
+          try {
+            const stored = await preferences.get({ key });
+            if (stored?.value != null) {
+              window.localStorage.setItem(key, stored.value);
+              return stored.value;
+            }
+          } catch (error) {
+            console.warn("Blake Global: native auth storage read failed; using WebView storage.", error);
+          }
         }
-        return null;
+        return window.localStorage.getItem(key);
       },
       async setItem(key, value) {
-        await preferences.set({ key, value: String(value) });
+        const cleanValue = String(value);
+        // Write the fallback first so a plugin bridge error cannot lose the
+        // PKCE verifier or refresh token needed to complete/restore sign-in.
+        window.localStorage.setItem(key, cleanValue);
+        if (preferences) {
+          try {
+            await preferences.set({ key, value: cleanValue });
+          } catch (error) {
+            console.warn("Blake Global: native auth storage write failed; WebView copy retained.", error);
+          }
+        }
       },
       async removeItem(key) {
-        await preferences.remove({ key });
         window.localStorage.removeItem(key);
+        if (preferences) {
+          try {
+            await preferences.remove({ key });
+          } catch (error) {
+            console.warn("Blake Global: native auth storage cleanup failed.", error);
+          }
+        }
       }
     };
   }
@@ -445,7 +466,7 @@ window.BlakeStore = (function () {
     } catch (error) {
       console.error("Blake Global native Google callback failed:", error);
       try { await getBlakeNativePlugin("Browser")?.close(); } catch {}
-      alert("Google Sign-In could not be completed. Please try again.");
+      alert("Google Sign-In could not be completed: " + (error?.message || "Unknown authentication error") + ". Please try again.");
       return false;
     }
   }
