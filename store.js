@@ -372,7 +372,7 @@ window.BlakeStore = (function () {
   let nativeAuthListenersReady = false;
   let nativeSessionRestoreStarted = false;
   let lastNativeAuthEvent = "not-seen";
-  let nativeAppUrlListenerReady = Promise.resolve(false);
+  let nativeAppUrlListenerReady = null;
   let lastNativeCallbackEvent = "not-seen";
   const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
   // Match the Supabase project's default storage key explicitly.
@@ -505,9 +505,10 @@ window.BlakeStore = (function () {
 
   async function ensureNativeAppUrlListener(sb) {
     if (!isBlakeNativeApp()) return true;
-    if (nativeAppUrlListenerReady && typeof nativeAppUrlListenerReady.then === "function") {
+    if (nativeAppUrlListenerReady) {
       const ready = await nativeAppUrlListenerReady;
       if (ready) return true;
+      nativeAppUrlListenerReady = null;
     }
     const app = getBlakeNativePlugin("App");
     if (!app || typeof app.addListener !== "function") {
