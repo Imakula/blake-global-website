@@ -33,6 +33,7 @@
       let qty = 1;
       const detailImg = (window.BLAKE_DATA.PRODUCT_DETAIL_IMAGES || {})[p.slug] || p.imageUrl;
       const benefitImg = (window.BLAKE_DATA.BENEFIT_IMAGES || {})[p.slug] || p.benefitImage || p.imageUrl;
+      const ingredientUsageImages = (window.BLAKE_DATA.INGREDIENT_USAGE_IMAGES || {})[p.slug] || [];
 
       root.innerHTML = `
         <div class="grid-2" style="align-items:start;gap:2rem">
@@ -96,6 +97,9 @@
               <strong>Directions:</strong> ${p.usageDirections}
             </div>
             ${p.warnings ? `<div style="margin-top:0.75rem;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:0.9rem;padding:0.85rem;font-size:0.8rem"><strong>Warning:</strong> ${p.warnings} (${p.allergens})</div>` : ""}
+            ${ingredientUsageImages.length ? `<div class="ingredient-usage-gallery" aria-label="Ingredients and usage images">
+              ${ingredientUsageImages.slice(0, 2).map((src, index) => `<img src="${src}" alt="${p.name} ingredients and usage ${index + 1}" loading="lazy" decoding="async" onerror="this.closest('.ingredient-usage-gallery').style.display='none'" />`).join("")}
+            </div>` : ""}
           </div>
         </div>
       `;
