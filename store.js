@@ -387,9 +387,55 @@ window.BlakeStore = (function () {
     return !!window.Capacitor?.isNativePlatform?.();
   }
 
-  // Supabase's session is persisted in the WebView's origin-scoped localStorage.
-  // Keep one source of truth: reading a second Preferences copy can resurrect
-  // an older refresh token and overwrite a newer WebView session.
+  // Android auth storage is native and independent of the WebView website origin.
+  // Resolve Preferences lazily: the remote website can initialize before the
+  // Capacitor plugin bridge is fully ready.
+  function getNativeAuthStorage() {
+    return {
+      async getItem(key) {
+        if (isBlakeNativeApp()) {
+          const preferences = getBlakeNativePlugin("Preferences");
+          if (preferences) {
+            try {
+              const stored = await preferences.get({ key });
+              if (stored?.value != null) return stored.value;
+              // One-time migration from sessions saved by older APK builds.
+              const legacy = window.localStorage.getItem(key);
+              if (legacy != null) {
+                await preferences.set({ key, value: legacy });
+                return legacy;
+              }
+              return null;
+            } catch (error) {
+              console.warn("Blake Global: native session storage read failed.", error);
+            }
+          }
+        }
+        return window.localStorage.getItem(key);
+      },
+      async setItem(key, value) {
+        const cleanValue = String(value);
+        if (isBlakeNativeApp()) {
+          const preferences = getBlakeNativePlugin("Preferences");
+          if (preferences) {
+            await preferences.set({ key, value: cleanValue });
+          }
+        }
+        // Retain a WebView fallback for web builds and migration compatibility.
+        window.localStorage.setItem(key, cleanValue);
+      },
+      async removeItem(key) {
+        if (isBlakeNativeApp()) {
+          const preferences = getBlakeNativePlugin("Preferences");
+          if (preferences) {
+            try { await preferences.remove({ key }); }
+            catch (error) { console.warn("Blake Global: native session storage cleanup failed.", error); }
+          }
+        }
+        window.localStorage.removeItem(key);
+      }
+    };
+  }
   async function finishNativeGoogleSignIn(callbackUrl, sb) {
     if (!callbackUrl || !callbackUrl.startsWith(NATIVE_AUTH_REDIRECT)) return false;
     try {
@@ -468,7 +514,7 @@ window.BlakeStore = (function () {
     if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase?.createClient) {
       supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
         auth: {
-          storage: window.localStorage,
+          storage: isBlakeNativeApp() ? getNativeAuthStorage() : window.localStorage,
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: !isBlakeNativeApp(),
