@@ -282,6 +282,17 @@ window.BLAKE_DATA = {
     "vitablake-smart-kids-multivitamin": "Product_SmartKids.png"
   },
 
+  // Ingredients & Usage reference images (two per product)
+  INGREDIENT_USAGE_IMAGES: {
+    "vitablake-dailymax-multivitamin": ["DailyMax_Ingredients_01.webp", "DailyMax_Ingredients_02.webp"],
+    "vitablake-pureliver-support": ["PureLiver_Ingredients_01.webp", "PureLiver_Ingredients_02.webp"],
+    "vitablake-omega-3": ["Omega3_Ingredients_01.webp", "Omega3_Ingredients_02.webp"],
+    "vitablake-royal-bee": ["RoyalBee_Ingredients_01.webp", "RoyalBee_Ingredients_02.webp"],
+    "vitablake-collagen-ultra": ["CollagenUltra_Ingredients_01.webp", "CollagenUltra_Ingredients_02.webp"],
+    "vitablake-triaglow": ["Triaglow_Ingredients_01.webp", "Triaglow_Ingredients_02.webp"],
+    "vitablake-smart-kids-multivitamin": ["SmartKids_Ingredients_01.webp", "SmartKids_Ingredients_02.webp"]
+  },
+
   SRI_LANKA_BANKS: [
     { name: "Commercial Bank of Ceylon PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/Commercial-Bank-of-Ceylon-PLC-logo.png" },
     { name: "DFCC Bank PLC", logo: "https://apbsl.com/images/partner-banks/bank-logos/DFCC-logo.jpg" },
