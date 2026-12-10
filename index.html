@@ -213,7 +213,7 @@
           output.textContent = "Checking…";
           try {
             const result = await window.BlakeStore.getAuthDiagnostics();
-            output.textContent = Object.entries(result).map(([key, value]) => key + ": " + value).join("\\n");
+            output.textContent = Object.entries(result).map(([key, value]) => key + ": " + value).join("\n");
           } catch (error) {
             output.textContent = "Diagnostics failed: " + (error?.message || "unknown error");
           }
