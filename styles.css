@@ -1792,3 +1792,47 @@ html, body, img {
     box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
   }
 }
+
+/* Animated usage hint: explains hover zoom and click-to-open behaviour */
+.ingredient-usage-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 0.85rem;
+  background: rgba(59, 130, 246, 0.07);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.ingredient-usage-hint strong {
+  color: var(--accent);
+  font-weight: 800;
+}
+.ingredient-hint-pointer {
+  display: inline-grid;
+  flex: 0 0 1.65rem;
+  width: 1.65rem;
+  height: 1.65rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--accent);
+  font-size: 1rem;
+  animation: ingredientPointerNudge 1.6s ease-in-out infinite;
+}
+.ingredient-hint-separator { color: var(--text-muted); }
+@keyframes ingredientPointerNudge {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(3px, -3px); }
+}
+@media (max-width: 420px) {
+  .ingredient-usage-hint { font-size: 0.66rem; gap: 0.35rem; padding: 0.6rem 0.45rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ingredient-hint-pointer { animation: none; }
+}
