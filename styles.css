@@ -1753,3 +1753,27 @@ html, body, img {
     background: rgba(148, 163, 184, 0.22);
   }
 }
+
+
+/* ===== Ingredients & Usage product reference images ===== */
+.ingredient-usage-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+  width: 100%;
+}
+.ingredient-usage-gallery img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+@media (max-width: 420px) {
+  .ingredient-usage-gallery { gap: 0.5rem; }
+  .ingredient-usage-gallery img { border-radius: 0.65rem; }
+}
