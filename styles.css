@@ -1777,3 +1777,18 @@ html, body, img {
   .ingredient-usage-gallery { gap: 0.5rem; }
   .ingredient-usage-gallery img { border-radius: 0.65rem; }
 }
+
+/* Match Key Benefits hover zoom on Ingredients & Usage reference images */
+.ingredient-usage-photo {
+  cursor: zoom-in;
+  position: relative;
+  z-index: 1;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
+}
+@media (hover: hover) {
+  .ingredient-usage-photo:hover, .ingredient-usage-photo:focus-visible {
+    transform: scale(1.7);
+    z-index: 50;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+  }
+}
