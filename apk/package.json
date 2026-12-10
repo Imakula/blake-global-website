@@ -11,7 +11,8 @@
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@capacitor/app": "^7.1.0",
-    "@capacitor/browser": "^7.0.1"
+    "@capacitor/browser": "^7.0.1",
+    "@capacitor/preferences": "^7.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"
