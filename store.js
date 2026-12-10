@@ -486,14 +486,23 @@ window.BlakeStore = (function () {
 
     if (!nativeSessionRestoreStarted) {
       nativeSessionRestoreStarted = true;
-      sb.auth.getUser().then(({ data }) => {
-        if (data?.user?.email) {
-          const meta = data.user.user_metadata || {};
-          signInGoogle(data.user.email, meta.full_name || meta.name || "");
+      // Restore from the locally persisted session first. getUser() requires a
+      // network round-trip and can fail on cold app launch even when the
+      // refresh token is safely stored on-device.
+      sb.auth.getSession().then(({ data, error }) => {
+        if (error) throw error;
+        const user = data?.session?.user;
+        if (user?.email) {
+          const meta = user.user_metadata || {};
+          signInGoogle(user.email, meta.full_name || meta.name || "");
           window.dispatchEvent(new Event("blake-auth-session-restored"));
           window.BlakeUI?.renderHeaderFooter?.();
+          // Validate/refresh with the server after the UI has been restored.
+          sb.auth.getUser().catch((authError) =>
+            console.warn("Blake Global: background session validation failed.", authError)
+          );
         }
-      }).catch(() => {});
+      }).catch((error) => console.warn("Blake Global: saved Android session could not be restored.", error));
     }
   }
 
@@ -519,12 +528,22 @@ window.BlakeStore = (function () {
     const sb = getSupabaseClient();
     if (!sb) return null;
     try {
-      const { data } = await sb.auth.getUser();
-      if (data?.user?.email) {
-        const meta = data.user.user_metadata || {};
-        return signInGoogle(data.user.email, meta.full_name || meta.name || "");
+      // getSession() restores the cached refresh/access tokens without requiring
+      // an immediate network request, which is important on Android cold start.
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      const user = data?.session?.user;
+      if (user?.email) {
+        const meta = user.user_metadata || {};
+        const restored = signInGoogle(user.email, meta.full_name || meta.name || "");
+        sb.auth.getUser().catch((authError) =>
+          console.warn("Blake Global: background session validation failed.", authError)
+        );
+        return restored;
       }
-    } catch {}
+    } catch (error) {
+      console.warn("Blake Global: saved Supabase session restore failed.", error);
+    }
     return null;
   }
 
