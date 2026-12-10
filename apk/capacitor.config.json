@@ -11,6 +11,7 @@
     ]
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "appendUserAgent": "BlakeGlobalAPKDiag/1"
   }
 }
