@@ -371,6 +371,7 @@ window.BlakeStore = (function () {
   let supabaseClient = null;
   let nativeAuthListenersReady = false;
   let nativeSessionRestoreStarted = false;
+  let lastNativeAuthEvent = "not-seen";
   const NATIVE_AUTH_REDIRECT = "com.blakeglobal.app://auth/callback";
 
   function getBlakeNativePlugin(name) {
@@ -480,6 +481,7 @@ window.BlakeStore = (function () {
     // session from localStorage. Keep the app's customer-profile cache in sync
     // with every real Supabase auth event, including cold app launches.
     sb.auth.onAuthStateChange((event, session) => {
+      lastNativeAuthEvent = event + (session?.user ? ":session" : ":no-session");
       const user = session?.user;
       if (user?.email) {
         const meta = user.user_metadata || {};
@@ -506,6 +508,63 @@ window.BlakeStore = (function () {
     app.getLaunchUrl().then((launch) => {
       if (launch?.url) finishNativeGoogleSignIn(launch.url, sb);
     }).catch((error) => console.warn("Blake Global: launch URL check failed.", error));
+  }
+
+
+  // Safe, temporary diagnostics: expose only booleans and event labels, never credentials.
+  async function getAuthDiagnostics() {
+    const native = isBlakeNativeApp();
+    const preferences = native ? getBlakeNativePlugin("Preferences") : null;
+    const browser = native ? getBlakeNativePlugin("Browser") : null;
+    const app = native ? getBlakeNativePlugin("App") : null;
+    const sb = getSupabaseClient();
+    let storageKey = "";
+    let localKeyPresent = false;
+    let nativeKeyPresent = null;
+    let sessionPresent = false;
+    let userPresent = false;
+    let sessionError = false;
+    let userError = false;
+    try {
+      storageKey = sb?.auth?.storageKey || "";
+      if (storageKey) localKeyPresent = !!localStorage.getItem(storageKey);
+    } catch {}
+    if (native && preferences && storageKey) {
+      try {
+        const item = await preferences.get({ key: storageKey });
+        nativeKeyPresent = item?.value != null && item.value !== "";
+      } catch {
+        nativeKeyPresent = "read-error";
+      }
+    } else if (native) {
+      nativeKeyPresent = "plugin-unavailable";
+    }
+    if (sb) {
+      try {
+        const result = await sb.auth.getSession();
+        sessionPresent = !!result?.data?.session;
+        sessionError = !!result?.error;
+      } catch { sessionError = true; }
+      try {
+        const result = await sb.auth.getUser();
+        userPresent = !!result?.data?.user;
+        userError = !!result?.error;
+      } catch { userError = true; }
+    }
+    return {
+      native,
+      preferencesPlugin: !!preferences,
+      browserPlugin: !!browser,
+      appPlugin: !!app,
+      storageKeyKnown: !!storageKey,
+      localStorageSessionPresent: localKeyPresent,
+      nativePreferencesSessionPresent: nativeKeyPresent,
+      getSessionHasSession: sessionPresent,
+      getSessionError: sessionError,
+      getUserHasUser: userPresent,
+      getUserError: userError,
+      lastAuthEvent: lastNativeAuthEvent
+    };
   }
 
   function getSupabaseClient() {
@@ -1222,6 +1281,7 @@ window.BlakeStore = (function () {
     saveSettings,
     buildCourierUrl,
     getSupabaseClient,
+    getAuthDiagnostics,
     syncSupabaseSession,
     signInWithSupabaseGoogle,
     syncFromSupabase,
