@@ -1836,3 +1836,10 @@ html, body, img {
 @media (prefers-reduced-motion: reduce) {
   .ingredient-hint-pointer { animation: none; }
 }
+
+/* Show touch-specific guidance on phones and hover guidance on larger screens */
+.ingredient-hint-mobile { display: none; }
+@media (hover: none), (max-width: 700px) {
+  .ingredient-hint-desktop { display: none; }
+  .ingredient-hint-mobile { display: inline; }
+}
