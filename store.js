@@ -387,6 +387,33 @@ window.BlakeStore = (function () {
     return !!window.Capacitor?.isNativePlatform?.();
   }
 
+  // Store Supabase auth tokens in Android's persistent Preferences store.
+  // This survives WebView process termination and device/app restarts.
+  function getNativeAuthStorage() {
+    const preferences = getBlakeNativePlugin("Preferences");
+    if (!preferences) return window.localStorage;
+    return {
+      async getItem(key) {
+        const stored = await preferences.get({ key });
+        if (stored?.value != null) return stored.value;
+        // One-time migration for sessions created by older APK builds.
+        const legacy = window.localStorage.getItem(key);
+        if (legacy != null) {
+          await preferences.set({ key, value: legacy });
+          return legacy;
+        }
+        return null;
+      },
+      async setItem(key, value) {
+        await preferences.set({ key, value: String(value) });
+      },
+      async removeItem(key) {
+        await preferences.remove({ key });
+        window.localStorage.removeItem(key);
+      }
+    };
+  }
+
   async function finishNativeGoogleSignIn(callbackUrl, sb) {
     if (!callbackUrl || !callbackUrl.startsWith(NATIVE_AUTH_REDIRECT)) return false;
     try {
@@ -455,6 +482,7 @@ window.BlakeStore = (function () {
     if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase?.createClient) {
       supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
         auth: {
+          storage: isBlakeNativeApp() ? getNativeAuthStorage() : window.localStorage,
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: !isBlakeNativeApp(),
