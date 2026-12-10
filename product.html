@@ -99,7 +99,7 @@
             ${p.warnings ? `<div style="margin-top:0.75rem;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:0.9rem;padding:0.85rem;font-size:0.8rem"><strong>Warning:</strong> ${p.warnings} (${p.allergens})</div>` : ""}
             ${ingredientUsageImages.length ? `<div class="ingredient-usage-gallery" aria-label="Ingredients and usage images">
               ${ingredientUsageImages.slice(0, 2).map((src, index) => `<img class="ingredient-usage-photo" tabindex="0" role="button" src="${src}" alt="${p.name} ingredients and usage ${index + 1}" loading="lazy" decoding="async" onerror="this.closest('.ingredient-usage-gallery').style.display='none'" />`).join("")}
-            </div>` : ""}
+            </div><div class="ingredient-usage-hint"><span class="ingredient-hint-pointer" aria-hidden="true">↗</span><span><strong>Hover to Zoom</strong><span class="ingredient-hint-separator"> • </span><strong>Click to View Full Size</strong></span></div>` : ""}
           </div>
         </div>
       `;
