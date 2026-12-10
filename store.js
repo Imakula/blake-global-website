@@ -387,54 +387,9 @@ window.BlakeStore = (function () {
     return !!window.Capacitor?.isNativePlatform?.();
   }
 
-  // Store Supabase auth tokens in Android's persistent Preferences store.
-  // This survives WebView process termination and device/app restarts.
-  function getNativeAuthStorage() {
-    const preferences = getBlakeNativePlugin("Preferences");
-    // Keep a WebView copy as a reliable fallback. This is especially important
-    // when the app is loading its UI from the live website and a native plugin
-    // bridge is temporarily unavailable during OAuth startup or app resume.
-    return {
-      async getItem(key) {
-        if (preferences) {
-          try {
-            const stored = await preferences.get({ key });
-            if (stored?.value != null) {
-              window.localStorage.setItem(key, stored.value);
-              return stored.value;
-            }
-          } catch (error) {
-            console.warn("Blake Global: native auth storage read failed; using WebView storage.", error);
-          }
-        }
-        return window.localStorage.getItem(key);
-      },
-      async setItem(key, value) {
-        const cleanValue = String(value);
-        // Write the fallback first so a plugin bridge error cannot lose the
-        // PKCE verifier or refresh token needed to complete/restore sign-in.
-        window.localStorage.setItem(key, cleanValue);
-        if (preferences) {
-          try {
-            await preferences.set({ key, value: cleanValue });
-          } catch (error) {
-            console.warn("Blake Global: native auth storage write failed; WebView copy retained.", error);
-          }
-        }
-      },
-      async removeItem(key) {
-        window.localStorage.removeItem(key);
-        if (preferences) {
-          try {
-            await preferences.remove({ key });
-          } catch (error) {
-            console.warn("Blake Global: native auth storage cleanup failed.", error);
-          }
-        }
-      }
-    };
-  }
-
+  // Supabase's session is persisted in the WebView's origin-scoped localStorage.
+  // Keep one source of truth: reading a second Preferences copy can resurrect
+  // an older refresh token and overwrite a newer WebView session.
   async function finishNativeGoogleSignIn(callbackUrl, sb) {
     if (!callbackUrl || !callbackUrl.startsWith(NATIVE_AUTH_REDIRECT)) return false;
     try {
@@ -474,36 +429,37 @@ window.BlakeStore = (function () {
   function setupNativeAuthListeners(sb) {
     if (!isBlakeNativeApp() || nativeAuthListenersReady) return;
     nativeAuthListenersReady = true;
+
+    // Supabase emits INITIAL_SESSION only after it has hydrated the persisted
+    // session from localStorage. Keep the app's customer-profile cache in sync
+    // with every real Supabase auth event, including cold app launches.
+    sb.auth.onAuthStateChange((event, session) => {
+      const user = session?.user;
+      if (user?.email) {
+        const meta = user.user_metadata || {};
+        signInGoogle(user.email, meta.full_name || meta.name || "");
+        if (event === "INITIAL_SESSION" || event === "SIGNED_IN" ||
+            event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+          window.dispatchEvent(new Event("blake-auth-session-restored"));
+          window.BlakeUI?.renderHeaderFooter?.();
+        }
+      } else if (event === "INITIAL_SESSION" || event === "SIGNED_OUT") {
+        // Do not leave a stale customer profile visible after the actual
+        // Supabase session has been cleared or cannot be restored.
+        localStorage.removeItem(USER_KEY);
+        window.BlakeUI?.renderHeaderFooter?.();
+      }
+    });
+
     const app = getBlakeNativePlugin("App");
     if (!app) {
-      console.error("Blake Global: Capacitor App plugin is unavailable.");
+      console.warn("Blake Global: Capacitor App plugin is unavailable; auth-state restoration remains enabled.");
       return;
     }
     app.addListener("appUrlOpen", ({ url }) => finishNativeGoogleSignIn(url, sb));
     app.getLaunchUrl().then((launch) => {
       if (launch?.url) finishNativeGoogleSignIn(launch.url, sb);
-    }).catch(() => {});
-
-    if (!nativeSessionRestoreStarted) {
-      nativeSessionRestoreStarted = true;
-      // Restore from the locally persisted session first. getUser() requires a
-      // network round-trip and can fail on cold app launch even when the
-      // refresh token is safely stored on-device.
-      sb.auth.getSession().then(({ data, error }) => {
-        if (error) throw error;
-        const user = data?.session?.user;
-        if (user?.email) {
-          const meta = user.user_metadata || {};
-          signInGoogle(user.email, meta.full_name || meta.name || "");
-          window.dispatchEvent(new Event("blake-auth-session-restored"));
-          window.BlakeUI?.renderHeaderFooter?.();
-          // Validate/refresh with the server after the UI has been restored.
-          sb.auth.getUser().catch((authError) =>
-            console.warn("Blake Global: background session validation failed.", authError)
-          );
-        }
-      }).catch((error) => console.warn("Blake Global: saved Android session could not be restored.", error));
-    }
+    }).catch((error) => console.warn("Blake Global: launch URL check failed.", error));
   }
 
   function getSupabaseClient() {
@@ -512,7 +468,7 @@ window.BlakeStore = (function () {
     if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase?.createClient) {
       supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
         auth: {
-          storage: isBlakeNativeApp() ? getNativeAuthStorage() : window.localStorage,
+          storage: window.localStorage,
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: !isBlakeNativeApp(),
