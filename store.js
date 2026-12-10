@@ -402,29 +402,44 @@ window.BlakeStore = (function () {
   function getNativeAuthStorage() {
     return {
       async getItem(key) {
-        // Prefer the WebView copy first: it is written before the native mirror.
-        try {
-          const localValue = window.localStorage.getItem(key);
-          if (localValue != null) return localValue;
-        } catch (error) {
-          console.warn("Blake Global: WebView session read failed.", error);
-        }
-
+        // Android Preferences is the durable source of truth for the native app.
+        // Read it before WebView localStorage, which can contain an older token
+        // after Android recreates the WebView or clears its website data.
         if (isBlakeNativeApp()) {
           const preferences = getBlakeNativePlugin("Preferences");
           if (preferences) {
-            try {
-              const stored = await preferences.get({ key });
-              if (stored?.value != null) {
-                try { window.localStorage.setItem(key, stored.value); } catch {}
-                return stored.value;
+            let lastError = null;
+            // The live website can start before the Capacitor bridge is ready.
+            // Retry transient bridge-not-ready errors instead of returning an
+            // empty session during Supabase's one-time client initialization.
+            for (let attempt = 0; attempt < 20; attempt += 1) {
+              try {
+                const stored = await preferences.get({ key });
+                if (stored?.value != null && stored.value !== "") {
+                  try { window.localStorage.setItem(key, stored.value); } catch {}
+                  return stored.value;
+                }
+                break;
+              } catch (error) {
+                lastError = error;
+                if (attempt < 19) {
+                  await new Promise((resolve) => setTimeout(resolve, 100));
+                }
               }
-            } catch (error) {
-              console.warn("Blake Global: native session storage read failed.", error);
+            }
+            if (lastError) {
+              console.warn("Blake Global: native session storage read failed after retries.", lastError);
             }
           }
         }
-        return null;
+
+        // Compatibility fallback for sessions created by older APK builds.
+        try {
+          return window.localStorage.getItem(key);
+        } catch (error) {
+          console.warn("Blake Global: WebView session read failed.", error);
+          return null;
+        }
       },
       async setItem(key, value) {
         const cleanValue = String(value);
@@ -436,19 +451,27 @@ window.BlakeStore = (function () {
           console.warn("Blake Global: WebView session write failed.", error);
         }
 
-        let nativeSaved = false;
         if (isBlakeNativeApp()) {
           const preferences = getBlakeNativePlugin("Preferences");
           if (preferences) {
-            try {
-              await preferences.set({ key, value: cleanValue });
-              nativeSaved = true;
-            } catch (error) {
-              console.warn("Blake Global: native session write failed.", error);
+            let lastError = null;
+            for (let attempt = 0; attempt < 20; attempt += 1) {
+              try {
+                await preferences.set({ key, value: cleanValue });
+                return;
+              } catch (error) {
+                lastError = error;
+                if (attempt < 19) {
+                  await new Promise((resolve) => setTimeout(resolve, 100));
+                }
+              }
             }
+            console.error("Blake Global: durable Android session write failed.", lastError);
+            throw new Error("Blake Global could not securely save the Android sign-in session. Please try signing in again.");
           }
         }
-        if (!localSaved && !nativeSaved) {
+
+        if (!localSaved) {
           throw new Error("Blake Global could not save the sign-in session on this device.");
         }
       },
