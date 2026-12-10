@@ -200,6 +200,28 @@
     (function () {
       window.BlakeUI.initTheme();
       window.BlakeUI.renderHeaderFooter();
+
+      // Temporary APK-only Google Sign-In diagnostics. Open with ?authdiag=1.
+      if (new URLSearchParams(window.location.search).get("authdiag") === "1") {
+        const panel = document.createElement("section");
+        panel.id = "blake-auth-diagnostics";
+        panel.style.cssText = "position:fixed;z-index:999999;inset:12px 10px auto;padding:16px;background:#fff;color:#111;border:2px solid #2563eb;border-radius:12px;box-shadow:0 8px 32px #0005;max-height:75vh;overflow:auto;font:14px/1.5 system-ui";
+        panel.innerHTML = '<strong style="font-size:17px">Blake Global — Sign-In Diagnostics</strong><p style="margin:6px 0 12px">මෙහි පෙන්වන්නේ ආරක්ෂිත තත්ත්ව තොරතුරු පමණයි. Password / Token කිසිවක් පෙන්වන්නේ නැහැ.</p><button id="blake-auth-diag-refresh" style="padding:9px 14px;margin-bottom:10px">Refresh Diagnostics</button><pre id="blake-auth-diag-result" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0"></pre><p style="margin:10px 0 0;font-size:12px">Screenshot එකක් ගෙන එවන්න.</p>';
+        document.body.appendChild(panel);
+        const refreshDiagnostics = async () => {
+          const output = document.getElementById("blake-auth-diag-result");
+          output.textContent = "Checking…";
+          try {
+            const result = await window.BlakeStore.getAuthDiagnostics();
+            output.textContent = Object.entries(result).map(([key, value]) => key + ": " + value).join("\\n");
+          } catch (error) {
+            output.textContent = "Diagnostics failed: " + (error?.message || "unknown error");
+          }
+        };
+        document.getElementById("blake-auth-diag-refresh").addEventListener("click", refreshDiagnostics);
+        refreshDiagnostics();
+      }
+
       window.addEventListener("DOMContentLoaded", () => {
         window.initBlakeHero3D("hero-3d-canvas");
         window.BlakeUI.observe3DReveals();
