@@ -206,7 +206,7 @@
         const panel = document.createElement("section");
         panel.id = "blake-auth-diagnostics";
         panel.style.cssText = "position:fixed;z-index:999999;inset:12px 10px auto;padding:16px;background:#fff;color:#111;border:2px solid #2563eb;border-radius:12px;box-shadow:0 8px 32px #0005;max-height:75vh;overflow:auto;font:14px/1.5 system-ui";
-        panel.innerHTML = '<strong style="font-size:17px">Blake Global — Sign-In Diagnostics</strong><p style="margin:6px 0 12px">මෙහි පෙන්වන්නේ ආරක්ෂිත තත්ත්ව තොරතුරු පමණයි. Password / Token කිසිවක් පෙන්වන්නේ නැහැ.</p><button id="blake-auth-diag-refresh" style="padding:9px 14px;margin-bottom:10px">Refresh Diagnostics</button><pre id="blake-auth-diag-result" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0"></pre><p style="margin:10px 0 0;font-size:12px">Screenshot එකක් ගෙන එවන්න.</p>';
+        panel.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong style="font-size:17px">Blake Global — Sign-In Diagnostics</strong><button id="blake-auth-diag-close" type="button" aria-label="Close diagnostics" style="padding:7px 11px;font-size:18px">×</button></div><p style="margin:6px 0 12px">මෙහි පෙන්වන්නේ ආරක්ෂිත තත්ත්ව තොරතුරු පමණයි. Password / Token කිසිවක් පෙන්වන්නේ නැහැ.</p><button id="blake-auth-diag-refresh" style="padding:9px 14px;margin-bottom:10px">Refresh Diagnostics</button><pre id="blake-auth-diag-result" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0"></pre><p style="margin:10px 0 0;font-size:12px">Screenshot එකක් ගෙන එවන්න. Sign in කිරීමට × ඔබා panel එක වසන්න.</p>';
         document.body.appendChild(panel);
         const refreshDiagnostics = async () => {
           const output = document.getElementById("blake-auth-diag-result");
@@ -219,6 +219,7 @@
           }
         };
         document.getElementById("blake-auth-diag-refresh").addEventListener("click", refreshDiagnostics);
+        document.getElementById("blake-auth-diag-close").addEventListener("click", () => panel.remove());
         refreshDiagnostics();
       }
 
