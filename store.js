@@ -533,33 +533,46 @@ window.BlakeStore = (function () {
       if (ready) return true;
       nativeAppUrlListenerReady = null;
     }
-    const app = getBlakeNativePlugin("App");
-    if (!app || typeof app.addListener !== "function") {
-      lastNativeCallbackEvent = "app-plugin-not-ready";
-      throw new Error("Android App plugin is not available yet. Please try again.");
+
+    // Capacitor's remote WebView can become interactive just before native
+    // plugin proxies are fully registered. Retry registration instead of
+    // failing the first Google Sign-In tap.
+    if (!nativeAppUrlListenerReady) {
+      nativeAppUrlListenerReady = (async () => {
+        let lastError = null;
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          const app = getBlakeNativePlugin("App");
+          if (app && typeof app.addListener === "function") {
+            try {
+              await app.addListener("appUrlOpen", ({ url }) => {
+                lastNativeCallbackEvent = url?.startsWith(NATIVE_AUTH_REDIRECT)
+                  ? "app-url-open:matched" : "app-url-open:unmatched";
+                finishNativeGoogleSignIn(url, sb);
+              });
+              lastNativeCallbackEvent = "listener-ready";
+              return true;
+            } catch (error) {
+              lastError = error;
+              lastNativeCallbackEvent = "listener-registration-retrying";
+            }
+          } else {
+            lastNativeCallbackEvent = "app-plugin-waiting";
+          }
+          if (attempt < 29) await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        nativeAppUrlListenerReady = null;
+        lastNativeCallbackEvent = "listener-registration-failed";
+        throw new Error(
+          "Android sign-in callback listener is not ready. " +
+          (lastError?.message || "The App plugin did not become available. Please close and reopen the app.")
+        );
+      })();
     }
-    // Keep one in-flight registration promise; reset it on failure so a
-    // later tap can retry instead of being permanently blocked.
-    if (!nativeAppUrlListenerReady || !(nativeAppUrlListenerReady instanceof Promise)) {
-      nativeAppUrlListenerReady = Promise.resolve()
-        .then(() => app.addListener("appUrlOpen", ({ url }) => {
-          lastNativeCallbackEvent = url?.startsWith(NATIVE_AUTH_REDIRECT)
-            ? "app-url-open:matched" : "app-url-open:unmatched";
-          finishNativeGoogleSignIn(url, sb);
-        }))
-        .then(() => {
-          lastNativeCallbackEvent = "listener-ready";
-          return true;
-        })
-        .catch((error) => {
-          nativeAppUrlListenerReady = null;
-          lastNativeCallbackEvent = "listener-registration-failed";
-          throw error;
-        });
-    }
+
     await nativeAppUrlListenerReady;
+    const app = getBlakeNativePlugin("App");
     try {
-      const launch = await app.getLaunchUrl?.();
+      const launch = await app?.getLaunchUrl?.();
       if (launch?.url) {
         lastNativeCallbackEvent = launch.url.startsWith(NATIVE_AUTH_REDIRECT)
           ? "launch-url:matched" : "launch-url:unmatched";
