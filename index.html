@@ -10,10 +10,9 @@
   <script>
     // Android-only Supabase CDN fallback. Normal browsers keep the existing loader.
     (function () {
-      if (!window.Capacitor?.isNativePlatform?.()) {
-        window.BlakeSupabaseReady = Promise.resolve(true);
-        return;
-      }
+      // Do not decide whether this is native during early HTML parsing:
+      // Capacitor may expose its bridge slightly later in the WebView lifecycle.
+      // Keep the normal jsDelivr path first and use unpkg only if it fails or stalls.
       window.BlakeSupabaseReady = new Promise((resolve, reject) => {
         let settled = false;
         let fallbackStarted = false;
@@ -26,7 +25,7 @@
           if (settled || fallbackStarted || finishIfReady()) return;
           fallbackStarted = true;
           const fallback = document.createElement("script");
-          fallback.src = "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js";
+          fallback.src = "https://unpkg.com/@supabase/supabase-js@2";
           fallback.async = true;
           fallback.onload = () => {
             if (!finishIfReady() && !settled) {
