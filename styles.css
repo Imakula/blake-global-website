@@ -1441,7 +1441,9 @@ table { max-width: 100%; }
   85% { opacity: 0.62; }
   100% { transform: translate3d(var(--drift),110vh,0) rotate(300deg); opacity: 0; }
 }
-.seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 0 0 9px rgba(147,197,253,.65); }
+/* Christmas snow adapts to the active theme: slate on light, icy white on dark. */
+html:not(.dark) .seasonal-christmas .seasonal-particle { color: #64748b; text-shadow: 0 0 7px rgba(100,116,139,.38); }
+html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 0 0 9px rgba(147,197,253,.65); }
 .seasonal-avurudu .seasonal-particle { color: #f59e0b; text-shadow: 0 0 8px rgba(251,191,36,.4); }
 .seasonal-vesak .seasonal-particle,
 .seasonal-deepavali .seasonal-particle,
