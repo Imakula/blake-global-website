@@ -1417,10 +1417,15 @@ table { max-width: 100%; }
 
 
 /* Automatic month-based seasonal atmosphere: lightweight, pointer-safe particles */
+/* Keep seasonal particles behind page content while preserving overlays and controls. */
+body > :not(#seasonal-effects) {
+  position: relative;
+  z-index: 1;
+}
 .seasonal-effects {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
   contain: strict;
