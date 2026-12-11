@@ -11,6 +11,15 @@ if (!activityOpen.test(manifest)) {
   throw new Error("Could not find the Capacitor MainActivity in AndroidManifest.xml.");
 }
 
+// OAuth returns through a custom-scheme deep link while the app may still be alive.
+// singleTask routes that link to the existing Capacitor activity so appUrlOpen fires.
+manifest = manifest.replace(activityOpen, (tag) => {
+  if (/android:launchMode=/.test(tag)) {
+    return tag.replace(/android:launchMode="[^"]*"/, 'android:launchMode="singleTask"');
+  }
+  return tag.replace(/>$/, ' android:launchMode="singleTask">');
+});
+
 if (!manifest.includes('android:scheme="com.blakeglobal.app"')) {
   const intentFilter = [
     '            <intent-filter android:label="Blake Global Google Sign-In">',
