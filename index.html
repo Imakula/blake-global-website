@@ -8,14 +8,13 @@
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script>
-    // Android-only Supabase CDN fallback. Normal browsers keep the existing loader.
+    // Preserve normal browser behavior. In Android, wait briefly for the
+    // Capacitor bridge before using the secondary Supabase CDN.
     (function () {
-      // Do not decide whether this is native during early HTML parsing:
-      // Capacitor may expose its bridge slightly later in the WebView lifecycle.
-      // Keep the normal jsDelivr path first and use unpkg only if it fails or stalls.
       window.BlakeSupabaseReady = new Promise((resolve, reject) => {
         let settled = false;
         let fallbackStarted = false;
+        let nativeDetectionStarted = false;
         const finishIfReady = () => {
           if (!window.supabase?.createClient) return false;
           if (!settled) { settled = true; resolve(true); }
@@ -41,13 +40,37 @@
           };
           document.head.appendChild(fallback);
         };
+        const waitForNativeBridge = () => {
+          if (nativeDetectionStarted || settled) return;
+          nativeDetectionStarted = true;
+          let attempts = 0;
+          const check = () => {
+            if (settled) return;
+            if (window.Capacitor?.isNativePlatform?.()) {
+              loadFallback();
+              return;
+            }
+            if (attempts++ < 100) {
+              setTimeout(check, 100);
+              return;
+            }
+            // A normal browser retains the original behavior: don't block
+            // page startup or introduce a second CDN request.
+            if (!settled) { settled = true; resolve(true); }
+          };
+          check();
+        };
         const primary = document.querySelector('script[src*="@supabase/supabase-js"]');
         if (finishIfReady()) return;
         if (primary) {
-          primary.addEventListener("load", () => { if (!finishIfReady()) loadFallback(); }, { once: true });
-          primary.addEventListener("error", loadFallback, { once: true });
-        } else loadFallback();
-        setTimeout(() => { if (!finishIfReady()) loadFallback(); }, 7000);
+          primary.addEventListener("load", () => {
+            if (!finishIfReady()) waitForNativeBridge();
+          }, { once: true });
+          primary.addEventListener("error", waitForNativeBridge, { once: true });
+        } else waitForNativeBridge();
+        setTimeout(() => {
+          if (!finishIfReady()) waitForNativeBridge();
+        }, 7000);
       });
     })();
   </script>
