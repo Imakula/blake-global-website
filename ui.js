@@ -4,8 +4,10 @@ window.BlakeUI = (function () {
   let pendingAdd = null;
 
   function initTheme() {
-    const saved = localStorage.getItem("blake_theme_v2") || "light";
-    document.documentElement.classList.toggle("dark", saved === "dark");
+    // Always start each fresh page/app load in Light Mode. A previous manual
+    // Dark Mode choice must not be restored automatically after reload or sign-in.
+    localStorage.setItem("blake_theme_v2", "light");
+    document.documentElement.classList.remove("dark");
     ensurePageLoader();
     initSeasonalEffects();
     initPageTransitions();
