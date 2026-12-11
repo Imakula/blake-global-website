@@ -397,16 +397,34 @@ window.BlakeStore = (function () {
   }
 
   // Android auth storage is native and independent of the WebView website origin.
-  // Resolve Preferences lazily: the remote website can initialize before the
-  // Capacitor plugin bridge is fully ready.
+  // The website can execute before Capacitor finishes exposing the native bridge.
+  // Keep one adaptive adapter for both web and Android, and wait for the bridge
+  // on APK launches so Supabase never permanently binds itself to WebView-only storage.
+  function isBlakeAndroidShell() {
+    const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    return isBlakeNativeApp() || /BlakeGlobalAPKDiag\/1/.test(userAgent);
+  }
+
+  async function waitForNativePreferences() {
+    if (!isBlakeAndroidShell()) return null;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (isBlakeNativeApp()) {
+        const preferences = getBlakeNativePlugin("Preferences");
+        if (preferences) return preferences;
+      }
+      if (attempt < 99) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return isBlakeNativeApp() ? getBlakeNativePlugin("Preferences") : null;
+  }
+
   function getNativeAuthStorage() {
     return {
       async getItem(key) {
         // Android Preferences is the durable source of truth for the native app.
         // Read it before WebView localStorage, which can contain an older token
         // after Android recreates the WebView or clears its website data.
-        if (isBlakeNativeApp()) {
-          const preferences = getBlakeNativePlugin("Preferences");
+        if (isBlakeAndroidShell()) {
+          const preferences = await waitForNativePreferences();
           if (preferences) {
             let lastError = null;
             // The live website can start before the Capacitor bridge is ready.
@@ -451,9 +469,12 @@ window.BlakeStore = (function () {
           console.warn("Blake Global: WebView session write failed.", error);
         }
 
-        if (isBlakeNativeApp()) {
-          const preferences = getBlakeNativePlugin("Preferences");
-          if (preferences) {
+        if (isBlakeAndroidShell()) {
+          const preferences = await waitForNativePreferences();
+          if (!preferences) {
+            throw new Error("Blake Global could not initialize Android Preferences storage. Please close and reopen the app, then sign in again.");
+          }
+          {
             let lastError = null;
             for (let attempt = 0; attempt < 20; attempt += 1) {
               try {
@@ -476,8 +497,8 @@ window.BlakeStore = (function () {
         }
       },
       async removeItem(key) {
-        if (isBlakeNativeApp()) {
-          const preferences = getBlakeNativePlugin("Preferences");
+        if (isBlakeAndroidShell()) {
+          const preferences = await waitForNativePreferences();
           if (preferences) {
             try { await preferences.remove({ key }); }
             catch (error) { console.warn("Blake Global: native session storage cleanup failed.", error); }
@@ -686,7 +707,7 @@ window.BlakeStore = (function () {
     if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase?.createClient) {
       supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
         auth: {
-          storage: isBlakeNativeApp() ? getNativeAuthStorage() : window.localStorage,
+          storage: getNativeAuthStorage(),
           storageKey: SUPABASE_AUTH_STORAGE_KEY,
           persistSession: true,
           autoRefreshToken: true,
