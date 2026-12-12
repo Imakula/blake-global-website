@@ -1033,7 +1033,7 @@ window.BlakeStore = (function () {
   async function syncAdminData(sb, db) {
     // Admin-only datasets are fetched only after a signed-in allowlisted account requests them.
     const [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,subtotal_amount,delivery_fee,discount_amount,coupon_code,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .order("created_at",{ascending:false}).limit(100),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .order("updated_at",{ascending:false}).limit(100),
