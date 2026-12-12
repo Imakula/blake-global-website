@@ -792,6 +792,21 @@ window.BlakeUI = (function () {
     }, 1500);
   }
 
+  // Reliable widget mounting: retry after the page DOM and persisted auth state
+  // are ready, independently of header/footer rendering on each page.
+  function mountCustomerFloatingUI() {
+    try { ensureSupportBubble(); } catch (error) { console.warn("Support bubble mount skipped:", error); }
+    try { ensureMobileBottomNav(); } catch (error) { console.warn("Mobile navigation mount skipped:", error); }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountCustomerFloatingUI, { once: true });
+  } else {
+    mountCustomerFloatingUI();
+  }
+  window.addEventListener("load", mountCustomerFloatingUI, { once: true });
+  window.addEventListener("pageshow", mountCustomerFloatingUI);
+
   return {
     initTheme,
     navigateWithLoader,
