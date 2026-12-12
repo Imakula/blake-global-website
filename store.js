@@ -996,7 +996,7 @@ window.BlakeStore = (function () {
   async function syncCustomerData(sb, db, user) {
     const uid = user.id;
     const [ordersResult, ticketsResult, notificationsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,subtotal_amount,delivery_fee,discount_amount,coupon_code,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .eq("user_id",uid).order("created_at",{ascending:false}).limit(50),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .eq("user_id",uid).order("updated_at",{ascending:false}).limit(30),
@@ -1033,7 +1033,7 @@ window.BlakeStore = (function () {
   async function syncAdminData(sb, db) {
     // Admin-only datasets are fetched only after a signed-in allowlisted account requests them.
     const [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,subtotal_amount,delivery_fee,discount_amount,coupon_code,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .order("created_at",{ascending:false}).limit(100),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .order("updated_at",{ascending:false}).limit(100),
@@ -1201,13 +1201,16 @@ window.BlakeStore = (function () {
     if(payload.paymentMethod==="bank_transfer" && !payload.paymentSlipDataUrl) return {error:"Please upload your bank transfer payment slip."};
     try {
       const items=cart.map(i=>({product_id:i.productId,quantity:i.quantity}));
-      const {data,error}=await sb.rpc("place_order",{
+      const orderArgs = {
         p_customer_name:payload.customerName,p_phone:payload.phone,
         p_shipping_address:payload.shippingAddress,p_city:payload.city,p_notes:payload.notes || "",
         p_payment_method:payload.paymentMethod,
         p_payment_slip_path:payload.paymentSlipDataUrl || "",
-        p_bank_reference:payload.bankReference || "",p_items:items,p_coupon_code:String(payload.couponCode || "").trim().toUpperCase()
-      });
+        p_bank_reference:payload.bankReference || "",p_items:items
+      };
+      const couponCode = String(payload.couponCode || "").trim().toUpperCase();
+      if (couponCode) orderArgs.p_coupon_code = couponCode;
+      const {data,error}=await sb.rpc("place_order",orderArgs);
       if(error) throw error;
       const created=Array.isArray(data)?data[0]:data;
       if(!created?.order_id || !created?.order_number) throw new Error("Order confirmation was not returned by the server.");
