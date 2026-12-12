@@ -1588,10 +1588,13 @@ html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 
 
 /* ===== Floating Customer Support Bubble ===== */
 #support-float {
-  position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 96;
+  position: fixed !important;
+  right: max(16px, env(safe-area-inset-right)) !important;
+  bottom: max(20px, env(safe-area-inset-bottom)) !important;
+  z-index: 2147483000 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1765,7 +1768,16 @@ html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 
     font-size: .58rem;
     font-weight: 800;
   }
-  #support-float { right: 18px; bottom: 94px; z-index: 96; }
+  #support-float {
+    right: max(14px, env(safe-area-inset-right)) !important;
+    bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+    z-index: 2147483000 !important;
+  }
+  #support-float .support-float-trigger {
+    width: 58px;
+    height: 58px;
+    min-height: 58px;
+  }
   .support-float-trigger {
     width: 62px;
     height: 62px;
