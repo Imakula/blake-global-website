@@ -588,7 +588,26 @@ window.BlakeUI = (function () {
 
   function openCartDrawer() {
     renderCartDrawer();
-    document.getElementById("cart-drawer")?.classList.add("open");
+    const drawer = document.getElementById("cart-drawer");
+    const panel = drawer?.querySelector(".drawer-panel");
+    const cartButton = document.getElementById("cart-open-btn");
+
+    // On desktop, anchor the cart popup directly above the header cart button.
+    // Mobile keeps its existing full-height side drawer layout.
+    if (window.matchMedia("(min-width: 769px)").matches && panel && cartButton) {
+      const rect = cartButton.getBoundingClientRect();
+      panel.style.left = "auto";
+      panel.style.right = Math.max(12, window.innerWidth - rect.right) + "px";
+      panel.style.top = "auto";
+      panel.style.bottom = Math.max(12, window.innerHeight - rect.top + 10) + "px";
+    } else if (panel) {
+      panel.style.left = "";
+      panel.style.right = "";
+      panel.style.top = "";
+      panel.style.bottom = "";
+    }
+
+    drawer?.classList.add("open");
   }
 
   function renderCartDrawer() {
