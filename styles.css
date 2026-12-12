@@ -715,8 +715,8 @@ th {
 .site-footer {
   border-top: 1px solid var(--border);
   background: var(--bg-elevated);
-  /* Keep footer at the actual end of short pages on desktop and mobile. */
-  padding: 3rem 0 0;
+  /* Keep the footer flush with the page bottom without excess blank space. */
+  padding: 1.5rem 0 0.65rem;
   margin-top: auto;
   margin-bottom: 0;
   flex-shrink: 0;
