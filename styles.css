@@ -2012,7 +2012,8 @@ body > main {
   flex: 1 0 auto;
 }
 body > #site-footer {
-  /* Extend the footer surface to the viewport edge on short pages. */
+  /* Let the footer itself fill the remaining short-page space.
+     An auto top margin would consume that space before the footer instead. */
   flex: 1 0 auto;
-  margin-top: auto;
+  margin-top: 0;
 }
