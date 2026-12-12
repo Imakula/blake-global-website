@@ -2000,8 +2000,11 @@ html, body, img {
 /* Mobile fixes: keep the cart drawer above the bottom navigation and give
    every bottom-nav item the same visible touch feedback. */
 @media (max-width: 768px) {
+  /* The fixed mobile navigation uses a very high stacking level.
+     Keep the cart overlay above it so cart rows and checkout controls
+     are never covered while the drawer is open. */
   #cart-drawer {
-    z-index: 105;
+    z-index: 2147483001 !important;
   }
 
   .mobile-bottom-item:active {
