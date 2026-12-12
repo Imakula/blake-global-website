@@ -715,8 +715,10 @@ th {
 .site-footer {
   border-top: 1px solid var(--border);
   background: var(--bg-elevated);
-  padding: 3rem 0 2rem;
+  /* No trailing blank band after the final footer/copyright row. */
+  padding: 3rem 0 0;
   margin-top: 3rem;
+  margin-bottom: 0;
 }
 
 .hidden {
@@ -1615,12 +1617,8 @@ html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 
   display: none;
 }
 @media (max-width: 768px) {
-  /* Keep the document ending flush with the footer; reserve nav clearance inside the footer itself. */
+  /* The bottom navigation is fixed-position and must not add document height. */
   body { padding-bottom: 0 !important; }
-  .site-footer {
-    padding-bottom: 0 !important;
-    margin-bottom: 0 !important;
-  }
   .mobile-bottom-nav {
     position: fixed;
     left: 12px;
