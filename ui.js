@@ -67,14 +67,15 @@ window.BlakeUI = (function () {
     `;
     document.body.appendChild(loader);
 
-    // Keep the branded loader visible until the page has actually finished
-    // loading, while avoiding a flash on very fast connections.
+    // Reveal the already-parsed page after its first paint instead of waiting
+    // for every third-party script, image, and other non-critical resource.
+    // This keeps the branded loader from delaying the usable page on mobile.
     const startedAt = Date.now();
     let dismissed = false;
     const dismissLoader = () => {
       if (dismissed) return;
       dismissed = true;
-      const remaining = Math.max(0, 500 - (Date.now() - startedAt));
+      const remaining = Math.max(0, 360 - (Date.now() - startedAt));
       setTimeout(() => {
         loader.classList.remove("active");
         document.body.classList.remove("page-loading");
@@ -82,14 +83,16 @@ window.BlakeUI = (function () {
       }, remaining);
     };
 
-    if (document.readyState === "complete") {
-      dismissLoader();
+    // Two animation frames allow the loader and page shell to paint smoothly.
+    // Do not wait for window.load: remote CDNs and below-the-fold images are
+    // not required before visitors can start using the page.
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => requestAnimationFrame(dismissLoader));
     } else {
-      window.addEventListener("load", dismissLoader, { once: true });
-      // A failed or stalled third-party resource must never trap visitors
-      // behind the loading screen indefinitely.
-      setTimeout(dismissLoader, 6000);
+      setTimeout(dismissLoader, 50);
     }
+    // Safety fallback for background tabs where animation frames are paused.
+    setTimeout(dismissLoader, 1800);
   }
 
   function navigateWithLoader(href) {
