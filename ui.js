@@ -123,7 +123,41 @@ window.BlakeUI = (function () {
     setTimeout(() => item.remove(), 4000);
   }
 
+  function bindAuthClickHandlers() {
+    if (document.documentElement.dataset.blakeAuthClicksBound === "true") return;
+    document.documentElement.dataset.blakeAuthClicksBound = "true";
+
+    // Delegate auth clicks from document so dynamically re-rendered header/modal
+    // buttons always keep working.
+    document.addEventListener("click", async (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const openButton = target?.closest("#open-signin-btn");
+      if (openButton) {
+        event.preventDefault();
+        openSignInModal();
+        return;
+      }
+
+      const googleButton = target?.closest("#sb-google-btn");
+      if (!googleButton || googleButton.disabled) return;
+      event.preventDefault();
+      const originalContent = googleButton.innerHTML;
+      googleButton.disabled = true;
+      googleButton.textContent = "Connecting to Google...";
+      try {
+        await window.BlakeStore.signInWithSupabaseGoogle();
+      } catch (error) {
+        console.error("Blake Global Google Sign-In failed:", error);
+        showToast("Google Sign-In failed: " + (error?.message || "Please try again."), "error");
+      } finally {
+        googleButton.disabled = false;
+        googleButton.innerHTML = originalContent;
+      }
+    }, true);
+  }
+
   function renderHeaderFooter() {
+    bindAuthClickHandlers();
     const user = window.BlakeStore.getUser();
     const cart = window.BlakeStore.getCart();
     const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
@@ -225,7 +259,6 @@ window.BlakeUI = (function () {
       `;
 
       document.getElementById("theme-toggle-btn")?.addEventListener("click", toggleTheme);
-      document.getElementById("open-signin-btn")?.addEventListener("click", () => openSignInModal());
       const doSignOut = async () => {
         const sb = window.BlakeStore.getSupabaseClient();
         if (sb) await sb.auth.signOut().catch(() => {});
@@ -499,22 +532,6 @@ window.BlakeUI = (function () {
       });
       document.getElementById("close-signin-modal").addEventListener("click", () => modal.classList.remove("open"));
 
-      document.getElementById("sb-google-btn")?.addEventListener("click", async (event) => {
-        const button = event.currentTarget;
-        if (!button || button.disabled) return;
-        const originalContent = button.innerHTML;
-        button.disabled = true;
-        button.textContent = "Connecting to Google...";
-        try {
-          await window.BlakeStore.signInWithSupabaseGoogle();
-        } catch (error) {
-          console.error("Blake Global Google Sign-In failed:", error);
-          showToast("Google Sign-In failed: " + (error?.message || "Please try again."), "error");
-        } finally {
-          button.disabled = false;
-          button.innerHTML = originalContent;
-        }
-      });
     }
 
     if (!document.getElementById("cart-drawer")) {
@@ -559,6 +576,7 @@ window.BlakeUI = (function () {
 
   function openSignInModal(pending) {
     if (pending) pendingAdd = pending;
+    ensureModalsAndDrawer();
     document.getElementById("google-signin-modal")?.classList.add("open");
   }
 
