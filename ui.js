@@ -591,23 +591,37 @@ window.BlakeUI = (function () {
     const drawer = document.getElementById("cart-drawer");
     const panel = drawer?.querySelector(".drawer-panel");
     const cartButton = document.getElementById("cart-open-btn");
+    if (!drawer || !panel) return;
 
-    // On desktop, anchor the cart popup directly above the header cart button.
-    // Mobile keeps its existing full-height side drawer layout.
-    if (window.matchMedia("(min-width: 769px)").matches && panel && cartButton) {
-      const rect = cartButton.getBoundingClientRect();
+    const isDesktop = window.matchMedia("(min-width: 769px)").matches;
+
+    // Make the drawer measurable BEFORE calculating its desktop position.
+    // Measuring offsetHeight while the parent is display:none returns zero,
+    // which caused the popup to be positioned incorrectly.
+    drawer.classList.add("open");
+
+    if (isDesktop && cartButton) {
+      const buttonRect = cartButton.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      const margin = 12;
+      const gap = 8;
+      const availableHeight = Math.max(0, window.innerHeight - margin * 2);
+      const actualPanelHeight = Math.min(panelRect.height, availableHeight);
+      const preferredTop = buttonRect.bottom + gap;
+      const maxTop = Math.max(margin, window.innerHeight - actualPanelHeight - margin);
+      const top = Math.max(margin, Math.min(preferredTop, maxTop));
+
       panel.style.left = "auto";
-      panel.style.right = Math.max(12, window.innerWidth - rect.right) + "px";
-      panel.style.top = Math.min(rect.bottom + 8, window.innerHeight - Math.min(panel.offsetHeight, window.innerHeight - 24) - 12) + "px";
+      panel.style.right = Math.max(margin, window.innerWidth - buttonRect.right) + "px";
+      panel.style.top = top + "px";
       panel.style.bottom = "auto";
-    } else if (panel) {
+    } else {
+      // Mobile retains the original full-height drawer presentation.
       panel.style.left = "";
       panel.style.right = "";
       panel.style.top = "";
       panel.style.bottom = "";
     }
-
-    drawer?.classList.add("open");
   }
 
   function renderCartDrawer() {
