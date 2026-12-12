@@ -348,7 +348,7 @@ window.BlakeUI = (function () {
               </div>
             </div>
           </div>
-          <div style="border-top:1px solid var(--border);margin-top:2rem;padding-top:1rem;font-size:0.76rem;color:var(--text-muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.5rem">
+          <div style="border-top:1px solid var(--border);margin-top:1rem;padding-top:0.75rem;padding-bottom:0;font-size:0.76rem;color:var(--text-muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.5rem">
             <span>© 2026 Blake Global (PVT) LTD. All rights reserved.</span>
             <span>UK Free Sales Certified • EU Standard Production</span>
           </div>
