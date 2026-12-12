@@ -2121,3 +2121,15 @@ body > #site-footer {
   flex: 1 0 auto;
   margin-top: 0;
 }
+
+
+/* Keep customer floating controls out of the branded loading screen.
+   They become visible only after ui.js marks the page as ready. */
+body:not(.page-ready) #support-float,
+body:not(.page-ready) #mobile-bottom-nav,
+body.page-loading #support-float,
+body.page-loading #mobile-bottom-nav {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
