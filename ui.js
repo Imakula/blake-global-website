@@ -599,7 +599,7 @@ window.BlakeUI = (function () {
       panel.style.left = "auto";
       panel.style.right = Math.max(12, window.innerWidth - rect.right) + "px";
       panel.style.top = "auto";
-      panel.style.bottom = Math.max(12, window.innerHeight - rect.top + 10) + "px";
+      panel.style.bottom = Math.max(12, window.innerHeight - rect.top + 3) + "px";
     } else if (panel) {
       panel.style.left = "";
       panel.style.right = "";
