@@ -119,14 +119,14 @@
                   <button type="button" class="btn ${paymentMethod === "bank_transfer" ? "btn-primary" : "btn-outline"} pm-btn" data-pm="bank_transfer" aria-pressed="${paymentMethod === "bank_transfer"}" style="flex-direction:column;align-items:flex-start;padding:0.9rem;gap:0.35rem;border:${paymentMethod === "bank_transfer" ? "2px solid #2563eb" : "1px solid var(--border)"};background:${paymentMethod === "bank_transfer" ? "linear-gradient(135deg,#2563eb,#0891b2)" : "var(--bg-elevated)"};color:${paymentMethod === "bank_transfer" ? "#fff" : "var(--text)"};box-shadow:${paymentMethod === "bank_transfer" ? "0 0 0 3px rgba(37,99,235,.16),0 8px 20px rgba(37,99,235,.18)" : "none"}">
                     <span style="font-size:0.88rem">🏦 Bank Transfer</span>
                     <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
-                      <span class="pill pill-emerald" style="font-size:0.62rem">Available</span>
+                      <span style="display:inline-flex!important;align-items:center;justify-content:center;visibility:visible!important;opacity:1!important;background:#dcfce7!important;color:#166534!important;border:1px solid #86efac;border-radius:999px;padding:0.28rem 0.62rem;font-size:0.7rem;font-weight:800;line-height:1.2;white-space:nowrap">✓ Available</span>
                       <span class="pill" style="font-size:0.62rem;background:${paymentMethod === "bank_transfer" ? "rgba(255,255,255,.22)" : "rgba(37,99,235,.12)"};color:${paymentMethod === "bank_transfer" ? "#fff" : "#2563eb"};border:1px solid currentColor">${paymentMethod === "bank_transfer" ? "✓ Selected" : "Select"}</span>
                     </div>
                   </button>
                   <button type="button" class="btn ${paymentMethod === "cod" ? "btn-emerald" : "btn-outline"} pm-btn" data-pm="cod" aria-pressed="${paymentMethod === "cod"}" style="flex-direction:column;align-items:flex-start;padding:0.9rem;gap:0.35rem;border:${paymentMethod === "cod" ? "2px solid #059669" : "1px solid var(--border)"};background:${paymentMethod === "cod" ? "linear-gradient(135deg,#059669,#0d9488)" : "var(--bg-elevated)"};color:${paymentMethod === "cod" ? "#fff" : "var(--text)"};box-shadow:${paymentMethod === "cod" ? "0 0 0 3px rgba(5,150,105,.16),0 8px 20px rgba(5,150,105,.18)" : "none"}">
                     <span style="font-size:0.88rem">💵 Cash on Delivery</span>
                     <div style="display:flex;gap:0.3rem;flex-wrap:wrap">
-                      <span class="pill pill-emerald" style="font-size:0.62rem">Available</span>
+                      <span style="display:inline-flex!important;align-items:center;justify-content:center;visibility:visible!important;opacity:1!important;background:#dcfce7!important;color:#166534!important;border:1px solid #86efac;border-radius:999px;padding:0.28rem 0.62rem;font-size:0.7rem;font-weight:800;line-height:1.2;white-space:nowrap">✓ Available</span>
                       <span class="pill" style="font-size:0.62rem;background:${paymentMethod === "cod" ? "rgba(255,255,255,.22)" : "rgba(5,150,105,.12)"};color:${paymentMethod === "cod" ? "#fff" : "#059669"};border:1px solid currentColor">${paymentMethod === "cod" ? "✓ Selected" : "Select"}</span>
                     </div>
                   </button>
