@@ -777,6 +777,7 @@ th {
 
 /* ===== Branded Page Entrance & Redirect Transition Overlay ===== */
 #page-loader {
+  z-index: 2147483647 !important;
   /* Pin the loader to the viewport independently of the body's flex layout. */
   position: fixed !important;
   top: 0 !important;
