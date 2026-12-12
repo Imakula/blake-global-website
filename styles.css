@@ -715,10 +715,11 @@ th {
 .site-footer {
   border-top: 1px solid var(--border);
   background: var(--bg-elevated);
-  /* No trailing blank band after the final footer/copyright row. */
+  /* Keep footer at the actual end of short pages on desktop and mobile. */
   padding: 3rem 0 0;
-  margin-top: 3rem;
+  margin-top: auto;
   margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 .hidden {
