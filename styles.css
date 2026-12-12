@@ -2136,3 +2136,48 @@ body.page-loading #mobile-bottom-nav {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+
+/* Mobile cart: show the same centered popup treatment as desktop,
+   scaled to fit phone screens instead of sliding up from the bottom. */
+@media (max-width: 768px) {
+  #cart-drawer {
+    position: fixed !important;
+    inset: 0 !important;
+    display: none;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 18px !important;
+    box-sizing: border-box !important;
+    background: rgba(0, 0, 0, 0.58) !important;
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+
+  #cart-drawer.open {
+    display: flex !important;
+  }
+
+  #cart-drawer .drawer-panel {
+    position: relative !important;
+    inset: auto !important;
+    width: min(420px, 100%) !important;
+    max-width: 420px !important;
+    height: auto !important;
+    max-height: min(78vh, 680px) !important;
+    max-height: min(78dvh, 680px) !important;
+    min-height: 220px !important;
+    margin: auto !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32) !important;
+    animation: cartPopupIn 0.22s ease-out;
+  }
+
+  #cart-drawer #cart-items-container {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
