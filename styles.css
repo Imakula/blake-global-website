@@ -550,20 +550,34 @@ html.dark .product-img-box {
   overflow-y: auto;
 }
 
-/* Keep the Google sign-in dialog centered on desktop screens. */
-@media (min-width: 769px) {
-  #google-signin-modal.modal-backdrop.open {
-    display: grid;
-    place-items: center;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-  }
+/* Keep Google Sign-In exactly centered on desktop and mobile. */
+#google-signin-modal,
+#google-signin-modal.modal-backdrop.open {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;
+  display: flex !important;
+  flex-direction: row;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) !important;
+  margin: 0 !important;
+  transform: none !important;
+}
 
-  #google-signin-modal .modal-card {
-    margin: auto;
-    align-self: center;
-  }
+#google-signin-modal .modal-card {
+  position: relative;
+  flex: 0 1 440px;
+  width: min(440px, 100%);
+  max-width: 440px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto !important;
+  align-self: center !important;
+  box-sizing: border-box;
 }
 
 .drawer-backdrop {
