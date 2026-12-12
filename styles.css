@@ -1303,6 +1303,7 @@ th {
 .benefit-photo-wrap { margin-top: 1.25rem; text-align: center; position: relative; }
 .benefit-photo {
   width: 100%;
+  touch-action: manipulation;
   max-width: 260px;
   border-radius: 1rem;
   cursor: zoom-in;
@@ -1326,7 +1327,7 @@ th {
   padding: 1rem; cursor: zoom-out;
   animation: benefitFade 0.2s ease;
 }
-.benefit-lightbox img { max-width: 100%; max-height: 94vh; border-radius: 1rem; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.benefit-lightbox img { display: block; max-width: 100%; max-height: 94vh; max-height: 94dvh; object-fit: contain; border-radius: 1rem; box-shadow: 0 30px 80px rgba(0,0,0,.6); touch-action: pan-y pinch-zoom; }
 .benefit-lightbox button {
   position: absolute; top: 1rem; right: 1.25rem; font-size: 2.2rem; line-height: 1;
   background: none; border: 0; color: #fff; cursor: pointer;
@@ -2044,6 +2045,7 @@ html, body, img {
 /* Match Key Benefits hover zoom on Ingredients & Usage reference images */
 .ingredient-usage-photo {
   cursor: zoom-in;
+  touch-action: manipulation;
   position: relative;
   z-index: 1;
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
