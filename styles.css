@@ -550,37 +550,39 @@ html.dark .product-img-box {
   overflow-y: auto;
 }
 
-/* Google Sign-In stays hidden until the Sign In button opens it. */
+/* Google Sign-In: hidden by default; centered in the viewport only when opened. */
 #google-signin-modal {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  box-sizing: border-box;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-  margin: 0;
-  transform: none;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 16px !important;
+  transform: none !important;
+  display: none !important;
 }
 
-/* Only the .open state displays the dialog, centered on desktop and mobile. */
+/* Use grid centering so the dialog stays exactly in the middle on desktop and mobile. */
 #google-signin-modal.modal-backdrop.open {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
+  display: grid !important;
+  place-items: center !important;
 }
 
-#google-signin-modal .modal-card {
-  position: relative;
-  flex: 0 1 440px;
-  width: min(440px, 100%);
-  max-width: 440px;
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  align-self: center;
-  box-sizing: border-box;
+#google-signin-modal > .modal-card {
+  position: relative !important;
+  inset: auto !important;
+  flex: none !important;
+  width: min(440px, 100%) !important;
+  max-width: 440px !important;
+  max-height: calc(100vh - 32px) !important;
+  max-height: calc(100dvh - 32px) !important;
+  margin: 0 !important;
+  transform: none !important;
+  align-self: center !important;
+  justify-self: center !important;
+  box-sizing: border-box !important;
 }
 
 .drawer-backdrop {
