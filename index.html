@@ -299,16 +299,15 @@
         const sbUser = await window.BlakeStore.syncSupabaseSession();
         const synced = await window.BlakeStore.syncPublicCatalog();
         if (sbUser || synced) window.BlakeUI.renderHeaderFooter();
-        if (synced) {
-          renderProducts();
-          // Refresh the visible Featured card immediately after the remote
-          // catalogue arrives, rather than waiting for the next 5-second turn.
-          const syncedProducts = window.BlakeStore.getProducts();
-          if (syncedProducts.length) {
-            featIdx = featIdx % syncedProducts.length;
-            updateHeroFeaturedProduct(syncedProducts[featIdx], featIdx);
-          }
+        if (synced) renderProducts();
+        // Do not reveal a possibly outdated locally cached price before the
+        // authoritative public catalogue request has completed.
+        const readyProducts = window.BlakeStore.getProducts();
+        if (readyProducts.length) {
+          featIdx = featIdx % readyProducts.length;
+          updateHeroFeaturedProduct(readyProducts[featIdx], featIdx);
         }
+        featuredCatalogReady = true;
         window.BlakeUI.observe3DReveals();
       });
 
@@ -402,6 +401,7 @@
       // Keep the Hero Featured card in sync with the current product catalogue,
       // including the very first paint (before the first auto-rotation).
       let featIdx = 0;
+      let featuredCatalogReady = false;
       function updateHeroFeaturedProduct(p, index, animate = false) {
         const card = document.getElementById("hero-featured-card");
         if (!card || !p) return;
@@ -423,11 +423,10 @@
         setTimeout(update, 420);
       }
 
-      // Replace the hard-coded HTML fallback price immediately with live catalogue data.
-      const initialFeaturedProducts = window.BlakeStore.getProducts();
-      if (initialFeaturedProducts.length) updateHeroFeaturedProduct(initialFeaturedProducts[0], 0);
-
+      // Wait for the remote catalogue sync before showing the featured price.
+      // If the request fails, the load handler reveals the local fallback.
       setInterval(() => {
+        if (!featuredCatalogReady) return;
         const allProds = window.BlakeStore.getProducts();
         if (!allProds.length) return;
         featIdx = (featIdx + 1) % allProds.length;
