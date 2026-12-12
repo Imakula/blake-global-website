@@ -1161,6 +1161,44 @@ window.BlakeStore = (function () {
     return path;
   }
 
+  async function getCouponsAsync() {
+    if (!isAdminLoggedIn()) throw new Error("Admin access is required to manage coupons.");
+    const sb = getSupabaseClient();
+    if (!sb) throw new Error("Supabase connection is unavailable.");
+    const { data: { user }, error: authError } = await sb.auth.getUser();
+    if (authError || !user?.id) throw new Error("Please sign in again with your authorized Admin account.");
+    const { data, error } = await sb.from("coupons")
+      .select("id,code,discount_percent,is_active,valid_from,valid_until,usage_limit,usage_count,created_at")
+      .order("created_at", { ascending: false });
+    if (error) throw new Error("Could not load coupons: " + error.message);
+    return data || [];
+  }
+
+  async function saveCouponAsync(coupon) {
+    if (!isAdminLoggedIn()) throw new Error("Admin access is required to manage coupons.");
+    const sb = getSupabaseClient();
+    if (!sb) throw new Error("Supabase connection is unavailable.");
+    const { data: { user }, error: authError } = await sb.auth.getUser();
+    if (authError || !user?.id) throw new Error("Please sign in again with your authorized Admin account.");
+    const code = String(coupon.code || "").trim().toUpperCase();
+    const percent = Number(coupon.discountPercent);
+    const usageLimit = coupon.usageLimit === "" || coupon.usageLimit == null ? null : Number(coupon.usageLimit);
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) throw new Error("Use 3–32 characters: A–Z, 0–9, dash or underscore.");
+    if (!Number.isFinite(percent) || percent <= 0 || percent > 100) throw new Error("Discount must be between 0.01% and 100%.");
+    if (usageLimit !== null && (!Number.isInteger(usageLimit) || usageLimit < 1)) throw new Error("Usage limit must be a positive whole number.");
+    const payload = {
+      code, discount_percent: percent, is_active: Boolean(coupon.isActive),
+      valid_until: coupon.validUntil ? new Date(coupon.validUntil).toISOString() : null,
+      usage_limit: usageLimit, updated_at: new Date().toISOString()
+    };
+    const query = coupon.id
+      ? sb.from("coupons").update(payload).eq("id", coupon.id)
+      : sb.from("coupons").insert(payload);
+    const { data, error } = await query.select("id,code,discount_percent,is_active,valid_from,valid_until,usage_limit,usage_count,created_at").single();
+    if (error) throw new Error("Could not save coupon: " + error.message);
+    return data;
+  }
+
   async function verifyCouponAsync(code, subtotal, deliveryFee = 250) {
     const sb = getSupabaseClient();
     if (!sb) return { error: "Secure coupon verification is unavailable. Please try again later." };
@@ -1506,6 +1544,8 @@ window.BlakeStore = (function () {
     syncPublicCatalog,
     uploadSlipAsync,
     verifyCouponAsync,
+    getCouponsAsync,
+    saveCouponAsync,
     createOrderAsync,
     updateOrderStatusAsync,
     updateProductAsync,
