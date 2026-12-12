@@ -481,6 +481,21 @@ window.BlakeUI = (function () {
       });
     }
 
+    // Bind the cart action at document level before checking whether the nav
+    // already exists. Some pages provide the nav in their own markup, so a
+    // listener attached only when creating the nav would otherwise be skipped.
+    if (!window.__blakeMobileCartClickBound) {
+      window.__blakeMobileCartClickBound = true;
+      document.addEventListener("click", (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const cartItem = target?.closest("#mobile-bottom-cart");
+        if (!cartItem) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openCartDrawer();
+      }, true);
+    }
+
     if (document.getElementById("mobile-bottom-nav")) return;
 
     const currentPath = window.location.pathname.split("/").pop() || "index.html";
@@ -508,11 +523,6 @@ window.BlakeUI = (function () {
       </a>
     `;
     document.body.appendChild(nav);
-    document.getElementById("mobile-bottom-cart")?.addEventListener("click", (event) => {
-      event.preventDefault();
-      // Open the cart directly; some pages do not render the desktop header button.
-      openCartDrawer();
-    });
     window.addEventListener("hashchange", () => {
       const shopActive = window.location.hash === "#products";
       nav.querySelectorAll(".mobile-bottom-item").forEach((item) => item.classList.remove("active"));
