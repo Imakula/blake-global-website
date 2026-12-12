@@ -152,12 +152,20 @@
                               <div style="font-size:0.74rem;color:var(--text-muted)">${settings.branchName}</div>
                             </div>
                           </div>
-                          <button type="button" id="copy-acc" class="btn btn-outline" style="padding:0.3rem 0.7rem;font-size:0.72rem">📋 Copy Account No</button>
                         </div>
-                        <div style="display:grid;gap:0.35rem;background:var(--bg-elevated);padding:0.75rem 0.9rem;border-radius:0.75rem;border:1px solid var(--border)">
-                          <div>Account Number: <strong style="font-family:monospace;font-size:0.95rem;color:#10b981">${settings.accountNumber}</strong></div>
-                          <div>Account Name: <strong>${settings.accountName}</strong></div>
-                          <div>Branch: <strong>${settings.branchName}</strong></div>
+                        <div style="display:grid;gap:0.55rem;background:var(--bg-elevated);padding:0.85rem 0.9rem;border-radius:0.75rem;border:1px solid var(--border)">
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap">
+                            <span style="min-width:0;overflow-wrap:anywhere">Account Number: <strong style="font-family:monospace;font-size:0.95rem;color:#10b981">${settings.accountNumber}</strong></span>
+                            <button type="button" class="btn btn-outline" data-copy-payment="account" style="padding:0.35rem 0.65rem;font-size:0.72rem;white-space:nowrap">📋 Copy</button>
+                          </div>
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap">
+                            <span style="min-width:0;overflow-wrap:anywhere">Account Name: <strong>${settings.accountName}</strong></span>
+                            <button type="button" class="btn btn-outline" data-copy-payment="name" style="padding:0.35rem 0.65rem;font-size:0.72rem;white-space:nowrap">📋 Copy</button>
+                          </div>
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap">
+                            <span style="min-width:0;overflow-wrap:anywhere">Branch: <strong>${settings.branchName}</strong></span>
+                            <button type="button" class="btn btn-outline" data-copy-payment="branch" style="padding:0.35rem 0.65rem;font-size:0.72rem;white-space:nowrap">📋 Copy</button>
+                          </div>
                         </div>
                         <div class="grid-2" style="gap:0.65rem;margin-top:0.25rem">
                           <div>
@@ -284,9 +292,28 @@
           });
         });
 
-        document.getElementById("copy-acc")?.addEventListener("click", () => {
-          navigator.clipboard.writeText(settings.accountNumber);
-          window.BlakeUI.showToast("Account number copied!");
+        const paymentCopyValues = {
+          account: settings.accountNumber,
+          name: settings.accountName,
+          branch: settings.branchName
+        };
+        root.querySelectorAll("[data-copy-payment]").forEach((button) => {
+          button.addEventListener("click", async () => {
+            const field = button.dataset.copyPayment;
+            const value = String(paymentCopyValues[field] || "");
+            if (!value) {
+              window.BlakeUI.showToast("This bank detail is not available.", "error");
+              return;
+            }
+            try {
+              await navigator.clipboard.writeText(value);
+              window.BlakeUI.showToast(
+                (field === "account" ? "Account number" : field === "name" ? "Account name" : "Branch") + " copied!"
+              );
+            } catch (error) {
+              window.BlakeUI.showToast("Copy failed. Please select and copy the detail manually.", "error");
+            }
+          });
         });
 
         document.getElementById("c-slip")?.addEventListener("change", async (e) => {
