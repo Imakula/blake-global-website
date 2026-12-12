@@ -208,6 +208,7 @@ window.BlakeUI = (function () {
   function renderHeaderFooter() {
     bindAuthClickHandlers();
     const user = window.BlakeStore.getUser();
+    const isAdmin = Boolean(window.BlakeStore.isAdminLoggedIn?.());
     const cart = window.BlakeStore.getCart();
     const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
     const mobileCartCount = document.getElementById("mobile-bottom-cart-count");
@@ -303,6 +304,7 @@ window.BlakeUI = (function () {
                    <button type="button" id="mobile-signout-btn" style="color:#f43f5e">🚪 Sign Out (${user.email})</button>`
                 : ``
             }
+            ${isAdmin ? `<a href="admin.html" style="color:#3b82f6;font-weight:700"><span class="nav-icon-3d">🔐</span> Admin Panel Login</a>` : ``}
           </div>
         </div>
       `;
@@ -376,7 +378,7 @@ window.BlakeUI = (function () {
                 <a href="dashboard.html">Track Package &amp; Dashboard</a>
                 <a href="support.html">Open Support Ticket</a>
                 <a href="index.html#contact">Contact Us</a>
-                <a href="admin.html" class="btn btn-outline" style="margin-top:0.35rem;padding:0.4rem 0.75rem;font-size:0.76rem;align-self:flex-start">🔐 Admin Panel Login</a>
+                ${isAdmin ? `<a href="admin.html" class="btn btn-outline" style="margin-top:0.35rem;padding:0.4rem 0.75rem;font-size:0.76rem;align-self:flex-start">🔐 Admin Panel Login</a>` : ""}
               </div>
             </div>
             <div>
