@@ -114,13 +114,21 @@ window.BlakeUI = (function () {
       stack = document.createElement("div");
       stack.id = "toast-stack";
       stack.className = "toast-stack";
+      stack.setAttribute("role", "region");
+      stack.setAttribute("aria-label", "Notifications");
+      stack.setAttribute("aria-live", "polite");
       document.body.appendChild(stack);
     }
     const item = document.createElement("div");
     item.className = "toast-item " + (type || "");
-    item.textContent = text;
+    item.textContent = String(text ?? "");
+    item.setAttribute("role", type === "error" ? "alert" : "status");
     stack.appendChild(item);
-    setTimeout(() => item.remove(), 4000);
+    setTimeout(() => {
+      item.classList.add("toast-item-dismiss");
+      setTimeout(() => item.remove(), 220);
+      if (!stack.children.length) stack.remove();
+    }, 5500);
   }
 
   function bindAuthClickHandlers() {
