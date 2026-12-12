@@ -2012,6 +2012,7 @@ body > main {
   flex: 1 0 auto;
 }
 body > #site-footer {
-  flex: 0 0 auto;
+  /* Extend the footer surface to the viewport edge on short pages. */
+  flex: 1 0 auto;
   margin-top: auto;
 }
