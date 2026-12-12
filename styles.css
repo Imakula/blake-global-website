@@ -1744,24 +1744,33 @@ html, body, img {
 }
 
 
-/* Desktop cart: show as a centered modal popup; keep mobile as a side drawer. */
+/* Desktop cart: anchored popup positioned immediately above the cart button. */
 @media (min-width: 769px) {
   #cart-drawer {
     z-index: 110;
-    justify-content: center;
-    align-items: center;
-    padding: 24px;
+    display: none;
+    justify-content: flex-end;
+    align-items: flex-end;
+    padding: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  #cart-drawer.open {
+    display: block;
   }
 
   #cart-drawer .drawer-panel {
-    width: min(480px, calc(100vw - 48px));
-    max-width: 480px;
+    position: fixed;
+    width: min(440px, calc(100vw - 24px));
+    max-width: 440px;
     height: auto;
-    max-height: min(82vh, 760px);
-    min-height: 260px;
+    max-height: min(78vh, 700px);
+    min-height: 240px;
     border: 1px solid var(--border);
-    border-radius: 20px;
-    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.38);
+    border-radius: 18px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.28);
     overflow: hidden;
     animation: cartPopupIn 0.22s ease-out;
   }
