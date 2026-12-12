@@ -50,6 +50,8 @@ window.BlakeUI = (function () {
   }
 
   function ensurePageLoader() {
+    // Hide floating controls until the branded loading screen has finished.
+    document.body.classList.add("page-loading");
     if (document.getElementById("page-loader")) return;
     const loader = document.createElement("div");
     loader.id = "page-loader";
@@ -75,6 +77,7 @@ window.BlakeUI = (function () {
       const remaining = Math.max(0, 500 - (Date.now() - startedAt));
       setTimeout(() => {
         loader.classList.remove("active");
+        document.body.classList.remove("page-loading");
         document.body.classList.add("page-ready");
       }, remaining);
     };
@@ -90,6 +93,7 @@ window.BlakeUI = (function () {
   }
 
   function navigateWithLoader(href) {
+    document.body.classList.add("page-loading");
     const loader = document.getElementById("page-loader");
     if (loader) loader.classList.add("active");
     setTimeout(() => {
@@ -105,6 +109,7 @@ window.BlakeUI = (function () {
       if (!event.persisted) return;
       const loader = document.getElementById("page-loader");
       if (loader) loader.classList.remove("active");
+      document.body.classList.remove("page-loading");
       document.body.classList.add("page-ready");
     });
 
