@@ -534,6 +534,9 @@ window.BlakeUI = (function () {
   function ensureRightClickProtection() {
     if (window.__blakeRightClickProtectionInstalled) return;
     window.__blakeRightClickProtectionInstalled = true;
+    let noticeTimer = null;
+    let longPressTimer = null;
+
     const showProtectedNotice = () => {
       let notice = document.getElementById("protected-content-notice");
       if (!notice) {
@@ -541,32 +544,57 @@ window.BlakeUI = (function () {
         notice.id = "protected-content-notice";
         notice.setAttribute("role", "status");
         notice.setAttribute("aria-live", "polite");
-        notice.innerHTML = `<span class="protected-content-check" aria-hidden="true">✓</span><span><strong>Protected Content</strong><small>Right-click is disabled to protect website content &amp; assets.</small></span>`;
+        notice.innerHTML = '<span class="protected-content-check" aria-hidden="true">✓</span><span><strong>Protected Content</strong><small>Right-click is disabled to protect website content &amp; assets.</small></span>';
         document.body.appendChild(notice);
       }
-      notice.classList.remove("show");
-      void notice.offsetWidth;
+      // Inline critical styles make the alert visible even if an older cached
+      // stylesheet is still being used by the browser.
+      Object.assign(notice.style, {
+        position: "fixed", top: "calc(16px + env(safe-area-inset-top))",
+        left: "50%", zIndex: "2147483647", display: "flex",
+        alignItems: "center", gap: "12px", width: "max-content",
+        maxWidth: "calc(100vw - 28px)", boxSizing: "border-box",
+        padding: "14px 18px", border: "1px solid rgba(255,255,255,.8)",
+        borderRadius: "16px", color: "#243044", background: "rgba(255,255,255,.97)",
+        boxShadow: "0 12px 38px rgba(15,23,42,.25)", font: "14px/1.4 system-ui,sans-serif",
+        opacity: "1", visibility: "visible", transform: "translate(-50%,0)",
+        pointerEvents: "none"
+      });
+      const check = notice.querySelector(".protected-content-check");
+      if (check) Object.assign(check.style, {
+        display: "grid", flex: "0 0 36px", width: "36px", height: "36px",
+        placeItems: "center", borderRadius: "50%", color: "#fff",
+        background: "#64748b", fontSize: "20px", fontWeight: "800"
+      });
+      const strong = notice.querySelector("strong");
+      const small = notice.querySelector("small");
+      if (strong) Object.assign(strong.style, {display:"block",fontSize:"14px",marginBottom:"3px"});
+      if (small) Object.assign(small.style, {display:"block",fontSize:"12px",color:"#64748b"});
       notice.classList.add("show");
-      window.clearTimeout(window.__blakeProtectedNoticeTimer);
-      window.__blakeProtectedNoticeTimer = window.setTimeout(() => {
+      if (noticeTimer) window.clearTimeout(noticeTimer);
+      noticeTimer = window.setTimeout(() => {
         notice.classList.remove("show");
-      }, 2300);
+        notice.style.opacity = "0";
+        notice.style.transform = "translate(-50%,-10px)";
+        notice.style.visibility = "hidden";
+      }, 2600);
     };
-    // Desktop right-click and mobile long-press context menus.
+
+    const isEditable = (target) => target instanceof Element &&
+      Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+
     document.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       showProtectedNotice();
     }, true);
-    // Discourage copying/cutting and dragging site content or product images.
+
     document.addEventListener("copy", (event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (isEditable(event.target)) return;
       event.preventDefault();
       showProtectedNotice();
     }, true);
     document.addEventListener("cut", (event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (isEditable(event.target)) return;
       event.preventDefault();
       showProtectedNotice();
     }, true);
@@ -577,11 +605,25 @@ window.BlakeUI = (function () {
       }
     }, true);
     document.addEventListener("selectstart", (event) => {
-      const target = event.target;
-      if (target instanceof Element && !target.closest("input, textarea, select, [contenteditable='true'], button, a")) {
+      if (!isEditable(event.target) && !(event.target instanceof Element && event.target.closest("button, a"))) {
         event.preventDefault();
       }
     }, true);
+
+    // Some mobile browsers do not dispatch contextmenu consistently on a
+    // long press, so show the same notice from touch/pointer events as backup.
+    document.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, button, a")) return;
+      longPressTimer = window.setTimeout(showProtectedNotice, 650);
+    }, {capture:true, passive:true});
+    const cancelLongPress = () => {
+      if (longPressTimer) window.clearTimeout(longPressTimer);
+      longPressTimer = null;
+    };
+    ["pointerup", "pointercancel", "pointermove", "scroll"].forEach(type => {
+      document.addEventListener(type, cancelLongPress, {capture:true, passive:true});
+    });
   }
 
   function ensureScrollTopButton() {
