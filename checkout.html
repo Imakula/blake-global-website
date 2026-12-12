@@ -29,6 +29,7 @@
       let isSubmittingOrder = false;
       let priceChanges = [];
       let unavailableCartProducts = [];
+      let appliedCoupon = null;
 
       function render() {
         const root = document.getElementById("checkout-root");
@@ -71,6 +72,10 @@
         }
 
         const subtotal = cart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+        const deliveryFee = 250;
+        if (appliedCoupon && Number(appliedCoupon.subtotalAmount) !== Number(subtotal)) appliedCoupon = null;
+        const discountAmount = appliedCoupon ? Number(appliedCoupon.discountAmount) : 0;
+        const finalTotal = Math.max(0, subtotal + deliveryFee - discountAmount);
 
         root.innerHTML = `
           <h1 style="margin:0 0 0.25rem;font-size:2rem;font-weight:900">Complete Your Order</h1>
@@ -163,7 +168,7 @@
                       </div>`
                     : paymentMethod === "cod"
                     ? `<div style="border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.1);border-radius:1rem;padding:1rem;font-size:0.82rem">
-                        <strong>Cash on Delivery:</strong> Pay ${window.BLAKE_DATA.formatLKR(subtotal)} to the courier upon delivery.
+                        <strong>Cash on Delivery:</strong> Pay ${window.BLAKE_DATA.formatLKR(finalTotal)} to the courier upon delivery.
                       </div>`
                     : `<div style="border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);border-radius:1rem;padding:1rem;font-size:0.82rem">
                         <strong style="color:#f59e0b">Card Payment — Pending Zone (Coming Soon)</strong>
@@ -178,22 +183,94 @@
               ${cart
                 .map(
                   (i) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.85rem">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.85rem;gap:.75rem">
                   <span>${i.name} × ${i.quantity}</span>
-                  <strong>${window.BLAKE_DATA.formatLKR(i.unitPrice * i.quantity)}</strong>
+                  <strong style="white-space:nowrap">${window.BLAKE_DATA.formatLKR(i.unitPrice * i.quantity)}</strong>
                 </div>`
                 )
                 .join("")}
-              <div style="border-top:1px solid var(--border);padding-top:0.75rem;display:flex;justify-content:space-between;font-size:1.15rem;font-weight:900">
-                <span>Total</span>
-                <span style="color:#10b981">${window.BLAKE_DATA.formatLKR(subtotal)}</span>
+              <div style="border:1px solid var(--border);background:var(--bg-elevated);border-radius:1rem;padding:1rem;margin:.25rem 0">
+                <div style="font-weight:800;font-size:.9rem;margin-bottom:.55rem">🎟️ Have a coupon code?</div>
+                <div style="display:flex;gap:.5rem;align-items:stretch;flex-wrap:wrap">
+                  <input id="c-coupon" class="input" type="text" autocomplete="off" autocapitalize="characters" placeholder="Enter coupon code" aria-label="Coupon code" style="flex:1;min-width:0;text-transform:uppercase" value="${appliedCoupon?.code || ""}" />
+                  <button type="button" id="c-apply-coupon" class="btn btn-primary" style="white-space:nowrap;padding:.65rem 1rem">${appliedCoupon ? "Applied ✓" : "Apply"}</button>
+                  <button type="button" id="c-remove-coupon" class="btn btn-outline" style="display:${appliedCoupon ? "inline-flex" : "none"};padding:.65rem .8rem">Remove</button>
+                </div>
+                <div id="c-coupon-status" role="status" aria-live="polite" style="font-size:.78rem;margin-top:.55rem;color:${appliedCoupon ? "#10b981" : "var(--text-muted)"}">${appliedCoupon ? appliedCoupon.code + " applied — " + appliedCoupon.discountPercent + "% off your complete bill." : "Apply a valid coupon to receive your discount."}</div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:.86rem;gap:.75rem"><span>Product subtotal</span><strong id="c-subtotal">${window.BLAKE_DATA.formatLKR(subtotal)}</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:.86rem;gap:.75rem"><span>Delivery fee</span><strong id="c-delivery">${window.BLAKE_DATA.formatLKR(deliveryFee)}</strong></div>
+              <div id="c-discount-row" style="display:${appliedCoupon ? "flex" : "none"};justify-content:space-between;font-size:.86rem;color:#10b981;gap:.75rem"><span>Coupon discount (${appliedCoupon?.discountPercent || 20}%)</span><strong id="c-discount">− ${window.BLAKE_DATA.formatLKR(discountAmount)}</strong></div>
+              <div style="border-top:1px solid var(--border);padding-top:.75rem;display:flex;justify-content:space-between;font-size:1.15rem;font-weight:900;gap:.75rem">
+                <span>Final Total</span>
+                <span id="c-final-total" style="color:#10b981;white-space:nowrap">${window.BLAKE_DATA.formatLKR(finalTotal)}</span>
               </div>
               <button type="submit" class="btn btn-emerald" ${paymentMethod === "card_pending" ? "disabled" : ""} style="width:100%;padding:0.9rem">
-                ${paymentMethod === "card_pending" ? "Card Zone Pending — Select Bank or COD" : "Place Order (" + window.BLAKE_DATA.formatLKR(subtotal) + ")"}
+                ${paymentMethod === "card_pending" ? "Card Zone Pending — Select Bank or COD" : "Place Order (" + window.BLAKE_DATA.formatLKR(finalTotal) + ")"}
               </button>
             </div>
           </form>
         `;
+
+        const couponInput = document.getElementById("c-coupon");
+        const couponApply = document.getElementById("c-apply-coupon");
+        const couponStatus = document.getElementById("c-coupon-status");
+        const couponRemove = document.getElementById("c-remove-coupon");
+        const refreshCouponTotals = () => {
+          const discount = appliedCoupon ? Number(appliedCoupon.discountAmount) : 0;
+          const total = Math.max(0, subtotal + deliveryFee - discount);
+          const row = document.getElementById("c-discount-row");
+          if (row) row.style.display = appliedCoupon ? "flex" : "none";
+          const discountEl = document.getElementById("c-discount");
+          if (discountEl) discountEl.textContent = "− " + window.BLAKE_DATA.formatLKR(discount);
+          const finalEl = document.getElementById("c-final-total");
+          if (finalEl) finalEl.textContent = window.BLAKE_DATA.formatLKR(total);
+          const submit = document.querySelector('#checkout-form button[type="submit"]');
+          if (submit && paymentMethod !== "card_pending") submit.textContent = "Place Order (" + window.BLAKE_DATA.formatLKR(total) + ")";
+          if (couponRemove) couponRemove.style.display = appliedCoupon ? "inline-flex" : "none";
+          if (couponApply) couponApply.textContent = appliedCoupon ? "Applied ✓" : "Apply";
+        };
+        couponInput?.addEventListener("input", () => {
+          if (appliedCoupon && couponInput.value.trim().toUpperCase() !== appliedCoupon.code) {
+            appliedCoupon = null;
+            refreshCouponTotals();
+            if (couponStatus) { couponStatus.textContent = "Coupon changed. Apply again to verify."; couponStatus.style.color = "var(--text-muted)"; }
+          }
+        });
+        couponApply?.addEventListener("click", async () => {
+          const code = couponInput?.value.trim().toUpperCase() || "";
+          if (!code) {
+            if (couponStatus) { couponStatus.textContent = "Please enter a coupon code."; couponStatus.style.color = "#ef4444"; }
+            couponInput?.focus();
+            return;
+          }
+          couponApply.disabled = true;
+          couponApply.textContent = "Checking...";
+          if (couponStatus) { couponStatus.textContent = "Verifying coupon securely..."; couponStatus.style.color = "var(--text-muted)"; }
+          const result = await window.BlakeStore.verifyCouponAsync(code, subtotal, deliveryFee);
+          couponApply.disabled = false;
+          if (result.error) {
+            appliedCoupon = null;
+            refreshCouponTotals();
+            if (couponStatus) { couponStatus.textContent = result.error; couponStatus.style.color = "#ef4444"; }
+            window.BlakeUI.showToast(result.error, "error");
+            return;
+          }
+          appliedCoupon = result.coupon;
+          couponInput.value = appliedCoupon.code;
+          refreshCouponTotals();
+          if (couponStatus) {
+            couponStatus.textContent = appliedCoupon.code + " applied successfully — " + appliedCoupon.discountPercent + "% off your complete bill.";
+            couponStatus.style.color = "#10b981";
+          }
+          window.BlakeUI.showToast("Coupon applied! " + window.BLAKE_DATA.formatLKR(appliedCoupon.discountAmount) + " discount.");
+        });
+        couponRemove?.addEventListener("click", () => {
+          appliedCoupon = null;
+          if (couponInput) couponInput.value = "";
+          refreshCouponTotals();
+          if (couponStatus) { couponStatus.textContent = "Coupon removed."; couponStatus.style.color = "var(--text-muted)"; }
+        });
 
         root.querySelectorAll(".pm-btn").forEach((b) => {
           b.addEventListener("click", () => {
@@ -315,7 +392,8 @@
             notes: document.getElementById("c-notes").value,
             paymentMethod,
             paymentSlipDataUrl: paymentMethod === "bank_transfer" ? slipDataUrl : "",
-            bankReference: document.getElementById("c-ref")?.value || ""
+            bankReference: document.getElementById("c-ref")?.value || "",
+            couponCode: appliedCoupon?.code || ""
           });
           if (res.error) {
             isSubmittingOrder = false;
