@@ -505,8 +505,10 @@ window.BlakeUI = (function () {
       </a>
     `;
     document.body.appendChild(nav);
-    document.getElementById("mobile-bottom-cart")?.addEventListener("click", () => {
-      document.getElementById("cart-open-btn")?.click();
+    document.getElementById("mobile-bottom-cart")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      // Open the cart directly; some pages do not render the desktop header button.
+      openCartDrawer();
     });
     window.addEventListener("hashchange", () => {
       const shopActive = window.location.hash === "#products";
