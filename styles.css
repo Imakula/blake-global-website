@@ -1460,6 +1460,58 @@ body > :not(#seasonal-effects) {
   position: relative;
   z-index: 1;
 }
+
+/* Keep toast notifications fixed above page content on desktop and mobile.
+   The seasonal stacking rule must never turn this fixed layer into normal flow. */
+body > #toast-stack,
+#toast-stack.toast-stack {
+  position: fixed !important;
+  top: calc(16px + env(safe-area-inset-top, 0px)) !important;
+  right: 16px !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: 100001 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: min(420px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px));
+  overflow: visible;
+  pointer-events: none;
+}
+#toast-stack .toast-item {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.45;
+  padding: 14px 16px;
+  pointer-events: auto;
+  animation: toastEnter .22s ease-out both;
+}
+#toast-stack .toast-item-dismiss {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+@keyframes toastEnter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  body > #toast-stack,
+  #toast-stack.toast-stack {
+    top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+    right: 10px !important;
+    left: 10px !important;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px));
+  }
+}
 .seasonal-effects {
   position: fixed;
   inset: 0;
