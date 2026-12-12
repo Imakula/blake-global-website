@@ -299,7 +299,16 @@
         const sbUser = await window.BlakeStore.syncSupabaseSession();
         const synced = await window.BlakeStore.syncPublicCatalog();
         if (sbUser || synced) window.BlakeUI.renderHeaderFooter();
-        if (synced) renderProducts();
+        if (synced) {
+          renderProducts();
+          // Refresh the visible Featured card immediately after the remote
+          // catalogue arrives, rather than waiting for the next 5-second turn.
+          const syncedProducts = window.BlakeStore.getProducts();
+          if (syncedProducts.length) {
+            featIdx = featIdx % syncedProducts.length;
+            updateHeroFeaturedProduct(syncedProducts[featIdx], featIdx);
+          }
+        }
         window.BlakeUI.observe3DReveals();
       });
 
