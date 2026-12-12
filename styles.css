@@ -1909,9 +1909,24 @@ html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 
   #support-float .support-float-trigger { transition: none; }
 }
 
-/* Disable browser context menu on desktop and mobile */
-html, body, img {
+/* Discourage casual selection, image saving and long-press menus on PC/mobile.
+   Form controls remain selectable and usable. */
+html, body, img, picture, svg {
   -webkit-touch-callout: none;
+}
+body, body * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, select, [contenteditable="true"],
+input *, textarea *, select *, [contenteditable="true"] * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+img, picture, svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+  pointer-events: auto;
 }
 
 
