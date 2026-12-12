@@ -76,7 +76,12 @@
   </script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 </head>
-<body>
+<body class="page-loading">
+  <div id="page-loader" class="active" role="status" aria-label="Loading Blake Global">
+    <div class="loader-emblem-wrap"><img src="Logo.webp" alt="Blake Global" class="loader-logo" /></div>
+    <div class="loader-tagline">Blake Global • UK Nutraceuticals</div>
+    <div class="loader-bar" aria-hidden="true"></div>
+  </div>
   <header id="site-header"></header>
 
   <main>
@@ -262,7 +267,7 @@
   <script src="data.js"></script>
   <script src="store.js"></script>
   <script src="hero3d.js"></script>
-  <script src="ui.js?v=20261212-protection2"></script>
+  <script src="ui.js?v=20261212-loader1"></script>
   <script>
     (function () {
       window.BlakeUI.initTheme();
