@@ -550,6 +550,22 @@ html.dark .product-img-box {
   overflow-y: auto;
 }
 
+/* Keep the Google sign-in dialog centered on desktop screens. */
+@media (min-width: 769px) {
+  #google-signin-modal.modal-backdrop.open {
+    display: grid;
+    place-items: center;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  #google-signin-modal .modal-card {
+    margin: auto;
+    align-self: center;
+  }
+}
+
 .drawer-backdrop {
   position: fixed;
   inset: 0;
