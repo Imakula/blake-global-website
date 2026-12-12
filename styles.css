@@ -2181,3 +2181,31 @@ body.page-loading #mobile-bottom-nav {
     overscroll-behavior: contain;
   }
 }
+
+
+/* Smooth, consistent page scrolling across desktop and mobile. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+  -webkit-overflow-scrolling: touch;
+}
+
+body {
+  overscroll-behavior-y: auto;
+}
+
+/* Keep momentum scrolling enabled in independently scrollable panels. */
+.drawer-panel,
+#cart-items-container,
+.modal-content,
+.dropdown-menu {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Respect the visitor's reduced-motion accessibility preference. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
