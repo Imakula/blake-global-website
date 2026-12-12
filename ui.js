@@ -9,6 +9,9 @@ window.BlakeUI = (function () {
     localStorage.setItem("blake_theme_v2", "light");
     document.documentElement.classList.remove("dark");
     ensurePageLoader();
+    // Mount customer support independently of header/footer rendering so it
+    // appears on every page, including pages without a shared header.
+    ensureSupportBubble();
     initSeasonalEffects();
     initPageTransitions();
   }
