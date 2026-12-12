@@ -1744,6 +1744,55 @@ html, body, img {
 }
 
 
+/* Desktop cart: show as a centered modal popup; keep mobile as a side drawer. */
+@media (min-width: 769px) {
+  #cart-drawer {
+    z-index: 110;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+  }
+
+  #cart-drawer .drawer-panel {
+    width: min(480px, calc(100vw - 48px));
+    max-width: 480px;
+    height: auto;
+    max-height: min(82vh, 760px);
+    min-height: 260px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.38);
+    overflow: hidden;
+    animation: cartPopupIn 0.22s ease-out;
+  }
+
+  #cart-drawer .drawer-panel > * {
+    min-height: 0;
+  }
+}
+
+@keyframes cartPopupIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 768px) {
+  #cart-drawer {
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 0;
+  }
+
+  #cart-drawer .drawer-panel {
+    width: 100%;
+    max-width: 420px;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    border-radius: 0;
+  }
+}
+
 /* Mobile fixes: keep the cart drawer above the bottom navigation and give
    every bottom-nav item the same visible touch feedback. */
 @media (max-width: 768px) {
