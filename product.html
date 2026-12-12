@@ -104,78 +104,41 @@
         </div>
       `;
 
-      // Full-size image popup: supports mouse, touch, and keyboard input.
-      function bindProductImageLightbox(img) {
-        if (!img) return;
-        let touchStart = null;
-        let lastTouchOpen = 0;
-
+      // Click -> full-size lightbox
+      const bp = document.getElementById("benefit-photo");
+      function openLightbox() {
+        const ov = document.createElement("div");
+        ov.className = "benefit-lightbox";
+        ov.innerHTML = `<img src="${benefitImg}" alt="${p.name}" /><button type="button" aria-label="Close">&times;</button>`;
+        const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+        const onKey = (e) => { if (e.key === "Escape") close(); };
+        ov.addEventListener("click", close);
+        document.addEventListener("keydown", onKey);
+        document.body.appendChild(ov);
+      }
+      bp.addEventListener("click", openLightbox);
+      bp.addEventListener("keydown", (e) => { if (e.key === "Enter") openLightbox(); });
+      document.querySelectorAll(".ingredient-usage-photo").forEach((img) => {
         const showFullImage = () => {
           const ov = document.createElement("div");
           ov.className = "benefit-lightbox";
-          ov.setAttribute("role", "dialog");
-          ov.setAttribute("aria-modal", "true");
-          ov.setAttribute("aria-label", "Full-size product image");
           const full = document.createElement("img");
-          full.src = img.currentSrc || img.src;
-          full.alt = img.alt || p.name;
+          full.src = img.src;
+          full.alt = img.alt;
           const closeButton = document.createElement("button");
           closeButton.type = "button";
-          closeButton.setAttribute("aria-label", "Close image");
+          closeButton.setAttribute("aria-label", "Close");
           closeButton.textContent = "×";
-          const close = () => {
-            ov.remove();
-            document.removeEventListener("keydown", onKey);
-          };
-          const onKey = (e) => {
-            if (e.key === "Escape") close();
-          };
-          ov.addEventListener("click", close);
-          closeButton.addEventListener("click", (e) => {
-            e.stopPropagation();
-            close();
-          });
-          full.addEventListener("click", (e) => e.stopPropagation());
-          document.addEventListener("keydown", onKey);
           ov.append(full, closeButton);
+          const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+          const onKey = (e) => { if (e.key === "Escape") close(); };
+          ov.addEventListener("click", close);
+          document.addEventListener("keydown", onKey);
           document.body.appendChild(ov);
-          closeButton.focus({ preventScroll: true });
         };
-
-        img.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "touch") {
-            touchStart = { x: e.clientX, y: e.clientY };
-          }
-        }, { passive: true });
-
-        img.addEventListener("pointerup", (e) => {
-          if (e.pointerType !== "touch" || !touchStart) return;
-          const moved = Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y);
-          touchStart = null;
-          if (moved > 12) return;
-          lastTouchOpen = Date.now();
-          showFullImage();
-        }, { passive: true });
-
-        img.addEventListener("pointercancel", () => { touchStart = null; }, { passive: true });
-        img.addEventListener("click", (e) => {
-          // Touch browsers may also dispatch click after pointerup; avoid opening twice.
-          if (Date.now() - lastTouchOpen < 800) {
-            e.preventDefault();
-            return;
-          }
-          showFullImage();
-        });
-        img.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            showFullImage();
-          }
-        });
-      }
-
-      bindProductImageLightbox(document.getElementById("benefit-photo"));
-      document.querySelectorAll(".ingredient-usage-photo").forEach(bindProductImageLightbox);
+        img.addEventListener("click", showFullImage);
+        img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showFullImage(); } });
+      });
 
       document.getElementById("qty-minus").addEventListener("click", () => {
         qty = Math.max(1, qty - 1);
