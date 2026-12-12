@@ -7,6 +7,11 @@ alter table public.orders
   add column if not exists discount_amount numeric(12,2) not null default 0,
   add column if not exists coupon_code text;
 
+-- Preserve historical order totals: delivery was not charged in the old checkout.
+update public.orders
+set subtotal_amount = total_amount, delivery_fee = 0
+where subtotal_amount = 0 and discount_amount = 0 and total_amount > 0;
+
 create table if not exists public.coupons (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
