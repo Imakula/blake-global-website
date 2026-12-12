@@ -51,21 +51,39 @@ window.BlakeUI = (function () {
     const loader = document.createElement("div");
     loader.id = "page-loader";
     loader.className = "active";
+    loader.setAttribute("role", "status");
+    loader.setAttribute("aria-label", "Loading Blake Global");
     loader.innerHTML = `
       <div class="loader-emblem-wrap">
         <img src="Logo.webp" alt="Blake Global" class="loader-logo" />
       </div>
       <div class="loader-tagline">Blake Global • UK Nutraceuticals</div>
-      <div class="loader-bar"></div>
+      <div class="loader-bar" aria-hidden="true"></div>
     `;
     document.body.appendChild(loader);
 
+    // Keep the branded loader visible until the page has actually finished
+    // loading, while avoiding a flash on very fast connections.
+    const startedAt = Date.now();
+    let dismissed = false;
     const dismissLoader = () => {
-      loader.classList.remove("active");
-      document.body.classList.add("page-ready");
+      if (dismissed) return;
+      dismissed = true;
+      const remaining = Math.max(0, 500 - (Date.now() - startedAt));
+      setTimeout(() => {
+        loader.classList.remove("active");
+        document.body.classList.add("page-ready");
+      }, remaining);
     };
 
-    setTimeout(dismissLoader, 380);
+    if (document.readyState === "complete") {
+      dismissLoader();
+    } else {
+      window.addEventListener("load", dismissLoader, { once: true });
+      // A failed or stalled third-party resource must never trap visitors
+      // behind the loading screen indefinitely.
+      setTimeout(dismissLoader, 6000);
+    }
   }
 
   function navigateWithLoader(href) {
@@ -79,7 +97,9 @@ window.BlakeUI = (function () {
   function initPageTransitions() {
     // When the browser restores a page with Back/Forward (including BFCache),
     // never leave the outgoing page's branded loader covering the restored page.
-    window.addEventListener("pageshow", () => {
+    window.addEventListener("pageshow", (event) => {
+      // Only bypass the normal loading animation when restoring a cached page.
+      if (!event.persisted) return;
       const loader = document.getElementById("page-loader");
       if (loader) loader.classList.remove("active");
       document.body.classList.add("page-ready");
