@@ -1801,6 +1801,30 @@ html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 
   .mobile-bottom-nav { display: none !important; }
 }
 
+/* Keep the customer mobile navigation pinned to the viewport while scrolling */
+@media (max-width: 768px) {
+  html body #mobile-bottom-nav,
+  body #mobile-bottom-nav.mobile-bottom-nav {
+    position: fixed !important;
+    top: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    transform: none !important;
+    z-index: 2147482000 !important;
+    display: grid !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}
+@media (min-width: 769px) {
+  body #mobile-bottom-nav { display: none !important; }
+}
+
 /* Refined mobile support launcher */
 @media (max-width: 768px) {
   #support-float {
