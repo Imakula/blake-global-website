@@ -12,6 +12,7 @@ window.BlakeUI = (function () {
     // Mount customer support independently of header/footer rendering so it
     // appears on every page, including pages without a shared header.
     ensureSupportBubble();
+    ensureRightClickProtection();
     initSeasonalEffects();
     initPageTransitions();
   }
@@ -533,8 +534,7 @@ window.BlakeUI = (function () {
   function ensureRightClickProtection() {
     if (window.__blakeRightClickProtectionInstalled) return;
     window.__blakeRightClickProtectionInstalled = true;
-    document.addEventListener("contextmenu", (event) => {
-      event.preventDefault();
+    const showProtectedNotice = () => {
       let notice = document.getElementById("protected-content-notice");
       if (!notice) {
         notice = document.createElement("div");
@@ -551,6 +551,36 @@ window.BlakeUI = (function () {
       window.__blakeProtectedNoticeTimer = window.setTimeout(() => {
         notice.classList.remove("show");
       }, 2300);
+    };
+    // Desktop right-click and mobile long-press context menus.
+    document.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      showProtectedNotice();
+    }, true);
+    // Discourage copying/cutting and dragging site content or product images.
+    document.addEventListener("copy", (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      showProtectedNotice();
+    }, true);
+    document.addEventListener("cut", (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      showProtectedNotice();
+    }, true);
+    document.addEventListener("dragstart", (event) => {
+      if (event.target instanceof Element && event.target.closest("img, picture, svg")) {
+        event.preventDefault();
+        showProtectedNotice();
+      }
+    }, true);
+    document.addEventListener("selectstart", (event) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest("input, textarea, select, [contenteditable='true'], button, a")) {
+        event.preventDefault();
+      }
     }, true);
   }
 
