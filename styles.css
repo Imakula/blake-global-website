@@ -1618,7 +1618,7 @@ html.dark .seasonal-christmas .seasonal-particle { color: #dbeafe; text-shadow: 
   /* Keep the document ending flush with the footer; reserve nav clearance inside the footer itself. */
   body { padding-bottom: 0 !important; }
   .site-footer {
-    padding-bottom: calc(2rem + 82px + env(safe-area-inset-bottom));
+    padding-bottom: 0 !important;
     margin-bottom: 0 !important;
   }
   .mobile-bottom-nav {
