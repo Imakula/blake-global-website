@@ -550,22 +550,25 @@ html.dark .product-img-box {
   overflow-y: auto;
 }
 
-/* Keep Google Sign-In exactly centered on desktop and mobile. */
-#google-signin-modal,
-#google-signin-modal.modal-backdrop.open {
-  position: fixed !important;
-  inset: 0 !important;
+/* Google Sign-In stays hidden until the Sign In button opens it. */
+#google-signin-modal {
+  position: fixed;
+  inset: 0;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
   box-sizing: border-box;
-  display: flex !important;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  margin: 0;
+  transform: none;
+}
+
+/* Only the .open state displays the dialog, centered on desktop and mobile. */
+#google-signin-modal.modal-backdrop.open {
+  display: flex;
   flex-direction: row;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) !important;
-  margin: 0 !important;
-  transform: none !important;
+  align-items: center;
+  justify-content: center;
 }
 
 #google-signin-modal .modal-card {
@@ -575,8 +578,8 @@ html.dark .product-img-box {
   max-width: 440px;
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
-  margin: auto !important;
-  align-self: center !important;
+  margin: auto;
+  align-self: center;
   box-sizing: border-box;
 }
 
