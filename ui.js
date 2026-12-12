@@ -397,15 +397,23 @@ window.BlakeUI = (function () {
   }
 
   function ensureSupportBubble() {
-    // Keep the support bubble available on every site page, including the
-    // Admin Console. Admin accounts can contact us on WhatsApp but cannot
-    // create customer support tickets.
-    if (document.getElementById("support-float")) return;
+    // Re-check on every authentication change: hide the widget completely
+    // for signed-in admin accounts and on the Admin Console itself.
+    if (!window.__blakeSupportAuthListener) {
+      window.__blakeSupportAuthListener = true;
+      window.addEventListener("blake:auth-changed", ensureSupportBubble);
+    }
 
-    const cfg = window.BLAKE_CONFIG || {};
     const isAdminPage = window.location.pathname.toLowerCase().endsWith("/admin.html");
     const isAdminAccount = Boolean(window.BlakeStore?.isAdminLoggedIn?.());
-    const canOpenTicket = !isAdminPage && !isAdminAccount;
+    const existing = document.getElementById("support-float");
+    if (isAdminPage || isAdminAccount) {
+      existing?.remove();
+      return;
+    }
+    if (existing) return;
+
+    const cfg = window.BLAKE_CONFIG || {};
     const support = document.createElement("div");
     support.id = "support-float";
     support.innerHTML = `
@@ -420,9 +428,9 @@ window.BlakeUI = (function () {
         </div>
         <div class="support-float-body">
           <div class="support-float-message">Hello! 👋 Need help with an order, payment, product, or delivery?</div>
-          ${canOpenTicket ? '<a class="support-float-action" href="dashboard.html?tab=tickets">🎫 Open a Support Ticket</a>' : ''}
+          <a class="support-float-action" href="dashboard.html?tab=tickets">🎫 Open a Support Ticket</a>
           <a class="support-float-whatsapp" href="${cfg.WHATSAPP_LINK || "https://wa.me/94706074840"}" target="_blank" rel="noopener noreferrer">WhatsApp us ↗</a>
-          <p>${canOpenTicket ? 'Your support tickets and replies will be available in your customer dashboard.' : 'For assistance, contact the Blake Global team on WhatsApp.'}</p>
+          <p>Your support tickets and replies will be available in your customer dashboard.</p>
         </div>
       </section>
       <button type="button" class="support-float-trigger" id="support-float-trigger" aria-label="Open Blake Global Support" aria-expanded="false" aria-controls="support-float-panel">
@@ -432,9 +440,9 @@ window.BlakeUI = (function () {
     `;
     document.body.appendChild(support);
 
-    const trigger = document.getElementById("support-float-trigger");
-    const panel = document.getElementById("support-float-panel");
-    const close = document.getElementById("support-float-close");
+    const trigger = support.querySelector("#support-float-trigger");
+    const panel = support.querySelector("#support-float-panel");
+    const close = support.querySelector("#support-float-close");
     const setOpen = (open) => {
       support.classList.toggle("open", open);
       trigger.setAttribute("aria-expanded", String(open));
