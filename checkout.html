@@ -27,6 +27,8 @@
       let paymentMethod = "bank_transfer";
       let slipDataUrl = "";
       let isSubmittingOrder = false;
+      let priceChanges = [];
+      let unavailableCartProducts = [];
 
       function render() {
         const root = document.getElementById("checkout-root");
@@ -74,6 +76,18 @@
           <h1 style="margin:0 0 0.25rem;font-size:2rem;font-weight:900">Complete Your Order</h1>
           <p style="margin:0 0 1.5rem;font-size:0.85rem;color:var(--text-muted)">Signed in as <strong>${user.email}</strong></p>
 
+          ${priceChanges.length ? `
+            <div role="status" style="margin:0 0 1.25rem;padding:1rem;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.10);border-radius:1rem">
+              <strong>Product prices have been updated.</strong>
+              <p style="margin:.35rem 0;font-size:.86rem">We refreshed your cart using the latest store prices. Please review the updated total before placing your order.</p>
+              ${priceChanges.map(change => `<div style="font-size:.82rem">${change.name}: ${window.BLAKE_DATA.formatLKR(change.oldPrice)} → <strong>${window.BLAKE_DATA.formatLKR(change.newPrice)}</strong></div>`).join("")}
+            </div>` : ""}
+          ${unavailableCartProducts.length ? `
+            <div role="alert" style="margin:0 0 1.25rem;padding:1rem;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.08);border-radius:1rem">
+              <strong>Some cart products are no longer available:</strong>
+              <div style="font-size:.86rem;margin-top:.35rem">${unavailableCartProducts.join(", ")}</div>
+              <p style="font-size:.82rem;margin:.35rem 0 0">Please remove these products from your cart before ordering.</p>
+            </div>` : ""}
           <form id="checkout-form" novalidate class="grid-2" style="align-items:start;gap:2rem">
             <div style="display:flex;flex-direction:column;gap:1.25rem">
               <div class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:0.85rem">
@@ -258,6 +272,33 @@
             return;
           }
 
+          if (unavailableCartProducts.length) {
+            window.BlakeUI.showToast("A product in your cart is no longer available. Please review your cart.", "error");
+            return;
+          }
+
+          // Re-check the catalogue immediately before creating the order.
+          // If a price changed since checkout loaded, update the cart and ask
+          // the customer to review the new amount instead of silently charging it.
+          const catalogSynced = await window.BlakeStore.syncPublicCatalog();
+          if (!catalogSynced) {
+            window.BlakeUI.showToast("We could not verify the latest prices. Please check your internet connection and try again.", "error");
+            return;
+          }
+          const latestCart = window.BlakeStore.refreshCartPrices();
+          if (latestCart.changes.length || latestCart.unavailable.length) {
+            priceChanges = latestCart.changes;
+            unavailableCartProducts = latestCart.unavailable;
+            render();
+            window.BlakeUI.showToast(
+              latestCart.changes.length
+                ? "A product price changed. Please review the updated total before ordering."
+                : "A cart product is no longer available.",
+              "error"
+            );
+            return;
+          }
+
           const submitButton = document.querySelector('#checkout-form button[type="submit"]');
           const originalSubmitLabel = submitButton?.textContent || "Place Order";
           isSubmittingOrder = true;
@@ -301,7 +342,12 @@
       render();
       window.addEventListener("load", async () => {
         await window.BlakeStore.syncSupabaseSession();
-        await window.BlakeStore.syncPublicCatalog();
+        const catalogSynced = await window.BlakeStore.syncPublicCatalog();
+        if (catalogSynced) {
+          const latestCart = window.BlakeStore.refreshCartPrices();
+          priceChanges = latestCart.changes;
+          unavailableCartProducts = latestCart.unavailable;
+        }
         window.BlakeUI.renderHeaderFooter();
         render();
       });
