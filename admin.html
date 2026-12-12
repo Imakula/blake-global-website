@@ -17,7 +17,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
-  <script src="store.js?v=20261208-bank-settings-save-fix"></script>
+  <script src="store.js?v=20261212-admin-coupon-management"></script>
   <script src="ui.js"></script>
   <script>
     (function () {
@@ -158,6 +158,7 @@
               ["inventory", "<span class='btn-icon-anim'>💊</span> Medicine Costs & Stock"],
               ["users", "<span class='btn-icon-anim'>👥</span> Registered Gmails (" + a.users.length + ")"],
               ["tickets", "<span class='btn-icon-anim'>🎫</span> Support Tickets (" + a.tickets.length + ")"],
+              ["coupons", "<span class='btn-icon-anim'>🎟️</span> Coupon Management"],
               ["settings", "<span class='btn-icon-anim'>⚙️</span> Bank & Courier Settings"]
             ]
               .map(
@@ -659,6 +660,86 @@
               render();
             });
           });
+        } else if (tab === "coupons") {
+          body.innerHTML = '<div class="glass-panel" style="border-radius:1.5rem;padding:clamp(1rem,3vw,1.5rem)"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:1rem"><div><h2 style="margin:0;font-size:1.12rem">🎟️ Coupon Management</h2><p style="margin:5px 0 0;color:var(--text-muted);font-size:.78rem">Create, edit and control discount codes used at checkout.</p></div><button type="button" id="coupon-new" class="btn btn-primary">＋ New Coupon</button></div>' +
+          '<form id="coupon-form" class="glass-panel" style="display:none;border-radius:1rem;padding:1rem;margin-bottom:1rem;box-shadow:none"><input type="hidden" id="coupon-id"><h3 id="coupon-form-title" style="margin:0 0 .9rem;font-size:1rem">Create Coupon</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.85rem"><label style="font-size:.76rem;font-weight:700">Coupon Code<input id="coupon-code" class="input" maxlength="32" minlength="3" placeholder="e.g. BLAKE20" required style="margin-top:.35rem;text-transform:uppercase"></label><label style="font-size:.76rem;font-weight:700">Discount (%)<input id="coupon-percent" class="input" type="number" min=".01" max="100" step=".01" value="20" required style="margin-top:.35rem"></label><label style="font-size:.76rem;font-weight:700">Expiry Date (optional)<input id="coupon-expiry" class="input" type="datetime-local" style="margin-top:.35rem"></label><label style="font-size:.76rem;font-weight:700">Usage Limit (optional)<input id="coupon-limit" class="input" type="number" min="1" step="1" placeholder="Unlimited" style="margin-top:.35rem"></label></div><label style="display:flex;align-items:center;gap:.55rem;margin-top:.9rem;font-size:.82rem;font-weight:700"><input id="coupon-active" type="checkbox" checked> Coupon is active</label><div style="display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem"><button type="submit" id="coupon-save" class="btn btn-primary">Save Coupon</button><button type="button" id="coupon-cancel" class="btn btn-outline">Cancel</button></div></form><div id="coupon-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.8rem"><div style="padding:1.25rem;text-align:center;color:var(--text-muted)">Loading coupons…</div></div></div>';
+          const couponForm = document.getElementById("coupon-form");
+          const couponList = document.getElementById("coupon-list");
+          const localDateValue = value => {
+            if (!value) return "";
+            const d = new Date(value);
+            return Number.isNaN(d.getTime()) ? "" : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+          };
+          const resetCouponForm = () => {
+            couponForm.reset();
+            document.getElementById("coupon-id").value = "";
+            document.getElementById("coupon-percent").value = "20";
+            document.getElementById("coupon-active").checked = true;
+            document.getElementById("coupon-form-title").textContent = "Create Coupon";
+            document.getElementById("coupon-save").textContent = "Save Coupon";
+            couponForm.style.display = "block";
+          };
+          const loadCoupons = async () => {
+            try {
+              const coupons = await window.BlakeStore.getCouponsAsync();
+              couponList.innerHTML = coupons.length ? coupons.map(c => {
+                const expired = c.valid_until && new Date(c.valid_until).getTime() <= Date.now();
+                const exhausted = c.usage_limit != null && Number(c.usage_count) >= Number(c.usage_limit);
+                const status = !c.is_active ? "Inactive" : expired ? "Expired" : exhausted ? "Limit reached" : "Active";
+                const color = status === "Active" ? "#10b981" : "#f59e0b";
+                return '<article class="glass-panel" style="border-radius:1rem;padding:1rem;min-width:0;box-shadow:none"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem"><div style="min-width:0"><div style="font-size:.68rem;color:var(--text-muted);font-weight:800">COUPON CODE</div><strong style="font-size:1.08rem;overflow-wrap:anywhere">' + escapeHtml(c.code) + '</strong></div><span style="font-size:.7rem;font-weight:800;color:' + color + ';background:' + color + '18;padding:.3rem .55rem;border-radius:99px;white-space:nowrap">' + status + '</span></div><div style="font-size:1.55rem;font-weight:900;color:#10b981;margin:.6rem 0">' + Number(c.discount_percent) + '% <span style="font-size:.76rem;color:var(--text-muted);font-weight:600">discount</span></div><div style="font-size:.76rem;color:var(--text-muted);display:grid;gap:.28rem"><div>Used: <strong>' + Number(c.usage_count || 0) + '</strong>' + (c.usage_limit == null ? ' / Unlimited' : ' / ' + Number(c.usage_limit)) + '</div><div>Expires: <strong>' + (c.valid_until ? escapeHtml(new Date(c.valid_until).toLocaleString()) : 'Never') + '</strong></div></div><div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem"><button type="button" class="btn btn-outline coupon-edit" data-id="' + c.id + '" style="flex:1">Edit</button><button type="button" class="btn ' + (c.is_active ? 'btn-danger' : 'btn-emerald') + ' coupon-toggle" data-id="' + c.id + '" style="flex:1">' + (c.is_active ? 'Deactivate' : 'Activate') + '</button></div></article>';
+              }).join("") : '<div class="glass-panel" style="padding:1.5rem;text-align:center;color:var(--text-muted)">No coupons yet. Create your first coupon.</div>';
+              couponList.querySelectorAll(".coupon-edit").forEach(button => button.addEventListener("click", () => {
+                const c = coupons.find(item => item.id === button.dataset.id);
+                if (!c) return;
+                document.getElementById("coupon-id").value = c.id;
+                document.getElementById("coupon-code").value = c.code;
+                document.getElementById("coupon-percent").value = c.discount_percent;
+                document.getElementById("coupon-expiry").value = localDateValue(c.valid_until);
+                document.getElementById("coupon-limit").value = c.usage_limit ?? "";
+                document.getElementById("coupon-active").checked = Boolean(c.is_active);
+                document.getElementById("coupon-form-title").textContent = "Edit " + c.code;
+                document.getElementById("coupon-save").textContent = "Update Coupon";
+                couponForm.style.display = "block";
+                couponForm.scrollIntoView({behavior:"smooth",block:"start"});
+              }));
+              couponList.querySelectorAll(".coupon-toggle").forEach(button => button.addEventListener("click", async () => {
+                const c = coupons.find(item => item.id === button.dataset.id);
+                if (!c) return;
+                button.disabled = true;
+                try {
+                  await window.BlakeStore.saveCouponAsync({id:c.id,code:c.code,discountPercent:c.discount_percent,isActive:!c.is_active,validUntil:localDateValue(c.valid_until),usageLimit:c.usage_limit ?? ""});
+                  window.BlakeUI.showToast(c.is_active ? "Coupon deactivated." : "Coupon activated.");
+                  await loadCoupons();
+                } catch(error) {
+                  button.disabled = false;
+                  window.BlakeUI.showToast(error.message || "Could not update coupon.","error");
+                }
+              }));
+            } catch(error) {
+              couponList.innerHTML = '<div class="glass-panel" style="padding:1.25rem;color:#f43f5e;overflow-wrap:anywhere">Could not load coupons: ' + escapeHtml(error.message) + '</div>';
+            }
+          };
+          document.getElementById("coupon-new").addEventListener("click", resetCouponForm);
+          document.getElementById("coupon-cancel").addEventListener("click", () => { couponForm.style.display = "none"; resetCouponForm(); couponForm.style.display = "none"; });
+          couponForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            const button = document.getElementById("coupon-save");
+            button.disabled = true;
+            button.textContent = "Saving…";
+            try {
+              await window.BlakeStore.saveCouponAsync({id:document.getElementById("coupon-id").value || null,code:document.getElementById("coupon-code").value,discountPercent:document.getElementById("coupon-percent").value,validUntil:document.getElementById("coupon-expiry").value,usageLimit:document.getElementById("coupon-limit").value,isActive:document.getElementById("coupon-active").checked});
+              window.BlakeUI.showToast("Coupon saved successfully.");
+              couponForm.style.display = "none";
+              await loadCoupons();
+            } catch(error) {
+              window.BlakeUI.showToast(error.message || "Could not save coupon.","error");
+            } finally {
+              button.disabled = false;
+              button.textContent = document.getElementById("coupon-id").value ? "Update Coupon" : "Save Coupon";
+            }
+          });
+          loadCoupons();
         } else {
           body.innerHTML = `
             <form id="settings-form" class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:0.9rem">
