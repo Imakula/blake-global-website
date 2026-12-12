@@ -87,6 +87,44 @@ window.BlakeStore = (function () {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
   }
 
+  // Reconcile saved cart prices with the latest catalogue values from Supabase.
+  // Returns changes so checkout can ask the customer to review the new total.
+  function refreshCartPrices() {
+    const cart = getCart();
+    const products = new Map(getDb().products.map((product) => [product.id, product]));
+    const changes = [];
+    const unavailable = [];
+    const refreshed = cart.map((item) => {
+      const product = products.get(item.productId);
+      if (!product || product.isActive === false) {
+        unavailable.push(item.name || item.productId);
+        return item;
+      }
+      const latestPrice = Number(product.sellingPrice);
+      if (!Number.isFinite(latestPrice) || latestPrice < 0) {
+        unavailable.push(item.name || item.productId);
+        return item;
+      }
+      const previousPrice = Number(item.unitPrice);
+      if (previousPrice !== latestPrice) {
+        changes.push({
+          productId: item.productId,
+          name: product.name || item.name,
+          oldPrice: previousPrice,
+          newPrice: latestPrice
+        });
+      }
+      return {
+        ...item,
+        name: product.name || item.name,
+        sku: product.sku || item.sku,
+        unitPrice: latestPrice
+      };
+    });
+    saveCart(refreshed);
+    return { cart: refreshed, changes, unavailable };
+  }
+
   function addToCart(product, qty) {
     if (isAdminLoggedIn()) {
       return { error: "Admin accounts are not allowed to add products to the cart or place orders. Please use a customer account." };
@@ -1411,6 +1449,7 @@ window.BlakeStore = (function () {
     signInGoogle,
     signOutGoogle,
     getCart,
+    refreshCartPrices,
     addToCart,
     updateCartQty,
     clearCart,
