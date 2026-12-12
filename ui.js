@@ -639,6 +639,9 @@ window.BlakeUI = (function () {
   }
 
   function openCartDrawer() {
+    // Ensure the shared cart drawer exists on every page before opening it.
+    // The mobile bottom navigation is available even on pages without a desktop header.
+    ensureModalsAndDrawer();
     renderCartDrawer();
     const drawer = document.getElementById("cart-drawer");
     const panel = drawer?.querySelector(".drawer-panel");
