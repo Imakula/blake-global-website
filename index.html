@@ -391,10 +391,11 @@
       renderProducts();
 
       // Auto-rotate Hero Featured Product every 5 seconds
-      const allProds = window.BlakeStore.getProducts();
       let featIdx = 0;
       setInterval(() => {
         const card = document.getElementById("hero-featured-card");
+        // Read the latest catalogue so Featured always matches Product Details.
+        const allProds = window.BlakeStore.getProducts();
         if (!card || !allProds.length) return;
         featIdx = (featIdx + 1) % allProds.length;
         const p = allProds[featIdx];
