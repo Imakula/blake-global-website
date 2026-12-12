@@ -126,8 +126,10 @@ window.BlakeUI = (function () {
     stack.appendChild(item);
     setTimeout(() => {
       item.classList.add("toast-item-dismiss");
-      setTimeout(() => item.remove(), 220);
-      if (!stack.children.length) stack.remove();
+      setTimeout(() => {
+        item.remove();
+        if (!stack.children.length) stack.remove();
+      }, 220);
     }, 5500);
   }
 
