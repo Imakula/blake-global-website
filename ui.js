@@ -817,7 +817,53 @@ window.BlakeUI = (function () {
 
   // Reliable widget mounting: retry after the page DOM and persisted auth state
   // are ready, independently of header/footer rendering on each page.
+  // Smooth physical mouse-wheel scrolling on desktop without hijacking
+  // touch/trackpad gestures or scrollable menus and panels.
+  function installMouseWheelSmoothing() {
+    if (window.__blakeSmoothWheelInstalled) return;
+    window.__blakeSmoothWheelInstalled = true;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let targetY = window.scrollY;
+    let frame = 0;
+
+    window.addEventListener("wheel", (event) => {
+      if (event.deltaMode !== 1 || event.ctrlKey || event.shiftKey || !event.cancelable) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], #cart-drawer, .modal-backdrop, .dropdown-menu")) return;
+
+      let node = target;
+      while (node && node !== document.body && node !== document.documentElement) {
+        const style = window.getComputedStyle(node);
+        const canScroll = /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1;
+        if (canScroll) {
+          const canMoveDown = node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+          const canMoveUp = node.scrollTop > 1;
+          if ((event.deltaY > 0 && canMoveDown) || (event.deltaY < 0 && canMoveUp)) return;
+        }
+        node = node.parentElement;
+      }
+
+      event.preventDefault();
+      targetY = Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight,
+        (frame ? targetY : window.scrollY) + event.deltaY * 40));
+      if (!frame) {
+        const animate = () => {
+          const distance = targetY - window.scrollY;
+          if (Math.abs(distance) < 0.7) {
+            window.scrollTo(0, targetY);
+            frame = 0;
+            return;
+          }
+          window.scrollTo(0, window.scrollY + distance * 0.18);
+          frame = window.requestAnimationFrame(animate);
+        };
+        frame = window.requestAnimationFrame(animate);
+      }
+    }, { passive: false });
+  }
+
   function mountCustomerFloatingUI() {
+    installMouseWheelSmoothing();
     try { ensureSupportBubble(); } catch (error) { console.warn("Support bubble mount skipped:", error); }
     try { ensureMobileBottomNav(); } catch (error) { console.warn("Mobile navigation mount skipped:", error); }
   }
