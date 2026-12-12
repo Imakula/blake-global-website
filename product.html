@@ -104,41 +104,86 @@
         </div>
       `;
 
-      // Click -> full-size lightbox
-      const bp = document.getElementById("benefit-photo");
-      function openLightbox() {
-        const ov = document.createElement("div");
-        ov.className = "benefit-lightbox";
-        ov.innerHTML = `<img src="${benefitImg}" alt="${p.name}" /><button type="button" aria-label="Close">&times;</button>`;
-        const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
-        const onKey = (e) => { if (e.key === "Escape") close(); };
-        ov.addEventListener("click", close);
-        document.addEventListener("keydown", onKey);
-        document.body.appendChild(ov);
-      }
-      bp.addEventListener("click", openLightbox);
-      bp.addEventListener("keydown", (e) => { if (e.key === "Enter") openLightbox(); });
-      document.querySelectorAll(".ingredient-usage-photo").forEach((img) => {
-        const showFullImage = () => {
-          const ov = document.createElement("div");
-          ov.className = "benefit-lightbox";
-          const full = document.createElement("img");
-          full.src = img.src;
-          full.alt = img.alt;
-          const closeButton = document.createElement("button");
-          closeButton.type = "button";
-          closeButton.setAttribute("aria-label", "Close");
-          closeButton.textContent = "×";
-          ov.append(full, closeButton);
-          const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
-          const onKey = (e) => { if (e.key === "Escape") close(); };
-          ov.addEventListener("click", close);
-          document.addEventListener("keydown", onKey);
-          document.body.appendChild(ov);
+      // Shared full-screen image viewer for mouse clicks and mobile taps.
+      function openProductImage(src, alt) {
+        if (document.querySelector(".benefit-lightbox")) return;
+        const overlay = document.createElement("div");
+        overlay.className = "benefit-lightbox";
+        overlay.setAttribute("role", "dialog");
+        overlay.setAttribute("aria-modal", "true");
+        overlay.setAttribute("aria-label", "Product image preview");
+
+        const image = document.createElement("img");
+        image.src = src;
+        image.alt = alt || p.name;
+        image.draggable = false;
+
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.setAttribute("aria-label", "Close image");
+        closeButton.textContent = "×";
+
+        const close = () => {
+          overlay.remove();
+          document.removeEventListener("keydown", onKeyDown);
+          document.documentElement.classList.remove("image-preview-open");
         };
-        img.addEventListener("click", showFullImage);
-        img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showFullImage(); } });
-      });
+        const onKeyDown = (event) => {
+          if (event.key === "Escape") close();
+        };
+
+        overlay.addEventListener("click", close);
+        image.addEventListener("click", (event) => event.stopPropagation());
+        closeButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          close();
+        });
+        document.addEventListener("keydown", onKeyDown);
+        document.documentElement.classList.add("image-preview-open");
+
+        // Put the overlay outside the page body so mobile stacking contexts,
+        // fixed navigation, and floating widgets cannot cover it.
+        document.documentElement.appendChild(overlay);
+        overlay.append(image, closeButton);
+        closeButton.focus({ preventScroll: true });
+      }
+
+      function bindImagePreview(image) {
+        if (!image) return;
+        let touchStart = null;
+        let touchOpenedAt = 0;
+
+        image.addEventListener("touchstart", (event) => {
+          const touch = event.changedTouches && event.changedTouches[0];
+          if (touch) touchStart = { x: touch.clientX, y: touch.clientY };
+        }, { passive: true });
+
+        image.addEventListener("touchend", (event) => {
+          const touch = event.changedTouches && event.changedTouches[0];
+          if (!touch || !touchStart) return;
+          const distance = Math.hypot(touch.clientX - touchStart.x, touch.clientY - touchStart.y);
+          touchStart = null;
+          if (distance > 14) return; // Let normal page scrolling continue.
+          touchOpenedAt = Date.now();
+          openProductImage(image.currentSrc || image.src, image.alt);
+        }, { passive: true });
+
+        image.addEventListener("touchcancel", () => { touchStart = null; }, { passive: true });
+        image.addEventListener("click", () => {
+          // Avoid a second popup from the synthetic click after a mobile tap.
+          if (Date.now() - touchOpenedAt < 900) return;
+          openProductImage(image.currentSrc || image.src, image.alt);
+        });
+        image.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openProductImage(image.currentSrc || image.src, image.alt);
+          }
+        });
+      }
+
+      bindImagePreview(document.getElementById("benefit-photo"));
+      document.querySelectorAll(".ingredient-usage-photo").forEach(bindImagePreview);
 
       document.getElementById("qty-minus").addEventListener("click", () => {
         qty = Math.max(1, qty - 1);
