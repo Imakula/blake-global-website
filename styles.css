@@ -2209,3 +2209,18 @@ body {
     scroll-behavior: auto;
   }
 }
+
+
+/* Blake smooth touch scrolling: preserve native momentum on phones/tablets. */
+html,
+body {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: auto;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  html {
+    scroll-behavior: auto;
+    touch-action: pan-y pinch-zoom;
+  }
+}
