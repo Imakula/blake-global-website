@@ -138,6 +138,13 @@ window.BlakeUI = (function () {
         return;
       }
 
+      const cartButton = target?.closest("#cart-open-btn");
+      if (cartButton) {
+        event.preventDefault();
+        openCartDrawer();
+        return;
+      }
+
       const googleButton = target?.closest("#sb-google-btn");
       if (!googleButton || googleButton.disabled) return;
       event.preventDefault();
@@ -283,7 +290,6 @@ window.BlakeUI = (function () {
         });
       });
 
-      document.getElementById("cart-open-btn")?.addEventListener("click", openCartDrawer);
       document.getElementById("notif-close-btn")?.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
