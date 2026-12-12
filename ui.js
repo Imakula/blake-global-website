@@ -51,32 +51,35 @@ window.BlakeUI = (function () {
   }
 
   function ensurePageLoader() {
-    // Hide floating controls until the branded loading screen has finished.
+    // Keep the branded loader visible from the first body paint until the
+    // document's load event, including images and page assets.
     document.body.classList.add("page-loading");
-    if (document.getElementById("page-loader")) return;
-    const loader = document.createElement("div");
-    loader.id = "page-loader";
-    loader.className = "active";
-    loader.setAttribute("role", "status");
-    loader.setAttribute("aria-label", "Loading Blake Global");
-    loader.innerHTML = `
-      <div class="loader-emblem-wrap">
-        <img src="Logo.webp" alt="Blake Global" class="loader-logo" />
-      </div>
-      <div class="loader-tagline">Blake Global • UK Nutraceuticals</div>
-      <div class="loader-bar" aria-hidden="true"></div>
-    `;
-    document.body.appendChild(loader);
+    let loader = document.getElementById("page-loader");
+    if (!loader) {
+      loader = document.createElement("div");
+      loader.id = "page-loader";
+      loader.className = "active";
+      loader.setAttribute("role", "status");
+      loader.setAttribute("aria-label", "Loading Blake Global");
+      loader.innerHTML = `
+        <div class="loader-emblem-wrap">
+          <img src="Logo.webp" alt="Blake Global" class="loader-logo" />
+        </div>
+        <div class="loader-tagline">Blake Global • UK Nutraceuticals</div>
+        <div class="loader-bar" aria-hidden="true"></div>
+      `;
+      document.body.insertBefore(loader, document.body.firstChild);
+    } else {
+      loader.classList.add("active");
+    }
 
-    // Reveal the already-parsed page after its first paint instead of waiting
-    // for every third-party script, image, and other non-critical resource.
-    // This keeps the branded loader from delaying the usable page on mobile.
     const startedAt = Date.now();
     let dismissed = false;
     const dismissLoader = () => {
       if (dismissed) return;
       dismissed = true;
-      const remaining = Math.max(0, 360 - (Date.now() - startedAt));
+      // Keep the logo on screen briefly so fast cached loads still feel smooth.
+      const remaining = Math.max(0, 650 - (Date.now() - startedAt));
       setTimeout(() => {
         loader.classList.remove("active");
         document.body.classList.remove("page-loading");
@@ -84,16 +87,13 @@ window.BlakeUI = (function () {
       }, remaining);
     };
 
-    // Two animation frames allow the loader and page shell to paint smoothly.
-    // Do not wait for window.load: remote CDNs and below-the-fold images are
-    // not required before visitors can start using the page.
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(() => requestAnimationFrame(dismissLoader));
+    if (document.readyState === "complete") {
+      dismissLoader();
     } else {
-      setTimeout(dismissLoader, 50);
+      window.addEventListener("load", dismissLoader, { once: true });
     }
-    // Safety fallback for background tabs where animation frames are paused.
-    setTimeout(dismissLoader, 1800);
+    // Never trap visitors behind the loader if a remote asset/CDN hangs.
+    setTimeout(dismissLoader, 10000);
   }
 
   function navigateWithLoader(href) {
