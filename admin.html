@@ -536,11 +536,16 @@
             });
           });
         } else if (tab === "inventory") {
-          const products = window.BlakeStore.getProducts();
-          const potentialStockProfit = products.reduce(
-            (s, p) => s + Math.max(0, p.sellingPrice - p.costPrice) * Math.max(0, p.stockQuantity),
-            0
-          );
+          // Use the same freshly synced product breakdown shown in the table.
+          // Explicit numeric conversion prevents undefined/null values from turning
+          // the total into NaN (which was displayed as Rs. 0.00).
+          const inventoryProducts = Array.isArray(a.productBreakdown) ? a.productBreakdown : window.BlakeStore.getProducts();
+          const potentialStockProfit = inventoryProducts.reduce((sum, product) => {
+            const sellingPrice = Number(product.sellingPrice) || 0;
+            const buyingCost = Number(product.costPrice) || 0;
+            const availableStock = Math.max(0, Number(product.stockQuantity) || 0);
+            return sum + (sellingPrice - buyingCost) * availableStock;
+          }, 0);
           body.innerHTML = `
             <div class="glass-panel" style="border-radius:1.5rem;padding:1.35rem">
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem">
