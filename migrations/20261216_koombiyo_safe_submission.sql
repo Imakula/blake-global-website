@@ -199,3 +199,54 @@ grant execute on function public.claim_koombiyo_order(uuid) to authenticated;
 grant execute on function public.complete_koombiyo_order(uuid, text) to authenticated;
 grant execute on function public.mark_koombiyo_order_unknown(uuid, text) to authenticated;
 grant execute on function public.mark_koombiyo_order_failed(uuid, text) to authenticated;
+
+
+-- Save Koombiyo location IDs entered during checkout, but only for the
+-- authenticated owner while the order is still awaiting admin review.
+create or replace function public.save_order_delivery_details(
+  p_order_id uuid,
+  p_district_id text,
+  p_district_name text,
+  p_city_id text,
+  p_city_name text,
+  p_postal_code text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if nullif(trim(p_district_id), '') is null
+     or nullif(trim(p_city_id), '') is null
+     or nullif(trim(p_city_name), '') is null
+     or nullif(trim(p_postal_code), '') is null
+     or trim(p_postal_code) !~ '^[0-9]{5}$' then
+    raise exception 'Valid district, city and 5-digit postal code are required';
+  end if;
+
+  update public.orders
+  set delivery_district_id = trim(p_district_id),
+      delivery_district_name = nullif(trim(coalesce(p_district_name, '')), ''),
+      delivery_city_id = trim(p_city_id),
+      delivery_city_name = trim(p_city_name),
+      delivery_postal_code = trim(p_postal_code),
+      updated_at = now()
+  where id = p_order_id
+    and user_id = auth.uid()
+    and status = 'pending_review';
+
+  if not found then
+    raise exception 'Order not found, not owned by this account, or no longer editable';
+  end if;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.save_order_delivery_details(uuid, text, text, text, text, text) from public, anon;
+grant execute on function public.save_order_delivery_details(uuid, text, text, text, text, text) to authenticated;
