@@ -467,7 +467,7 @@
               ${
                 o.status !== "rejected"
                   ? `<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.9rem;align-items:center">
-                      ${o.status !== "approved" ? `<button type="button" class="btn btn-emerald approve-ord-btn" data-id="${o.id}">✓ Approve Order</button>` : ""}
+                      ${o.status === "pending_review" ? `<button type="button" class="btn btn-emerald approve-ord-btn" data-id="${o.id}">✓ Approve & Create Koombiyo Shipment</button>` : ""}
                       ${o.status === "approved" && !o.koombiyoWaybillId && !["submitting","unknown"].includes(o.koombiyoSubmissionStatus) ? `<button type="button" class="btn btn-primary submit-koombiyo-btn" data-id="${o.id}">🚚 Submit to Koombiyo</button>` : ""}
                       ${o.koombiyoSubmissionStatus === "unknown" ? `<span style="color:#b45309;font-size:0.75rem">Submission outcome unknown. Reconcile with Koombiyo before retrying.</span>` : ""}
                       <button type="button" class="btn btn-danger reject-ord-btn" data-id="${o.id}">✕ Reject</button>
@@ -508,9 +508,39 @@
 
           body.querySelectorAll(".approve-ord-btn").forEach((btn) => {
             btn.addEventListener("click", async () => {
-              const result = await window.BlakeStore.updateOrderStatusAsync(btn.dataset.id, { status: "approved" });
-              if (result.error) { window.BlakeUI.showToast(result.error, "error"); return; }
-              window.BlakeUI.showToast("Order approved. Submit it to Koombiyo when ready.");
+              const id = btn.dataset.id;
+              const order = a.orders.find(item => item.id === id);
+              if (!order || order.status !== "pending_review") {
+                window.BlakeUI.showToast("Only pending orders can be approved.", "error");
+                return;
+              }
+              if (!["cod", "bank_transfer"].includes(order.paymentMethod)) {
+                window.BlakeUI.showToast("Only COD and verified Bank Transfer orders can be sent to Koombiyo.", "error");
+                return;
+              }
+              if (!order.deliveryDistrictId || !order.deliveryCityId || !order.deliveryCityName || !/^[0-9]{5}$/.test(String(order.deliveryPostalCode || ""))) {
+                window.BlakeUI.showToast("Missing Koombiyo district, city or 5-digit postal code. Update the order details before approval.", "error");
+                return;
+              }
+              const confirmed = confirm("Approve this order and immediately create a REAL Koombiyo courier shipment?\n\nOnly continue after verifying the payment (for Bank Transfer) and customer delivery details.");
+              if (!confirmed) return;
+
+              btn.disabled = true;
+              btn.textContent = "Approving & submitting...";
+              const approval = await window.BlakeStore.updateOrderStatusAsync(id, { status: "approved" });
+              if (approval.error) {
+                window.BlakeUI.showToast("Order approval failed: " + approval.error, "error");
+                render();
+                return;
+              }
+
+              const shipment = await window.BlakeStore.submitKoombiyoOrderAsync(id);
+              if (shipment.error) {
+                window.BlakeUI.showToast("Order approved, but Koombiyo shipment was not confirmed: " + shipment.error, "error");
+                render();
+                return;
+              }
+              window.BlakeUI.showToast("Order approved and Koombiyo shipment created. Waybill: " + (shipment.waybillId || "saved"));
               render();
             });
           });
