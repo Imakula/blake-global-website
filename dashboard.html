@@ -44,7 +44,21 @@
               <p style="color:var(--text-muted);font-size:0.88rem">Sign in with Google to view orders, track packages, check notifications &amp; open support tickets.</p>
               <button type="button" id="dash-signin" class="btn btn-primary" style="margin-top:0.75rem">Sign in with Google</button>
             </div>`;
-          document.getElementById("dash-signin").addEventListener("click", () => window.BlakeUI.openSignInModal());
+          document.getElementById("dash-signin").addEventListener("click", async (event) => {
+            const button = event.currentTarget;
+            if (button.disabled) return;
+            const originalText = button.textContent;
+            button.disabled = true;
+            button.textContent = "Connecting to Google...";
+            try {
+              await window.BlakeStore.signInWithSupabaseGoogle();
+            } catch (error) {
+              console.error("Dashboard Google Sign-In failed:", error);
+              window.BlakeUI.showToast("Google Sign-In failed: " + (error?.message || "Please try again."), "error");
+              button.disabled = false;
+              button.textContent = originalText;
+            }
+          });
           return;
         }
 
