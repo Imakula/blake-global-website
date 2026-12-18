@@ -1241,6 +1241,19 @@ window.BlakeStore = (function () {
     if(!cart.length) return {error:"Your cart is empty."};
     if(payload.paymentMethod==="bank_transfer" && !payload.paymentSlipDataUrl) return {error:"Please upload your bank transfer payment slip."};
     try {
+      // Fail closed: never create an order without complete Koombiyo delivery data.
+      const deliveryFields = {
+        districtId: String(payload.deliveryDistrictId || "").trim(),
+        districtName: String(payload.deliveryDistrictName || "").trim(),
+        cityId: String(payload.deliveryCityId || "").trim(),
+        cityName: String(payload.deliveryCityName || "").trim(),
+        postalCode: String(payload.deliveryPostalCode || "").trim()
+      };
+      if (!deliveryFields.districtId || !deliveryFields.districtName ||
+          !deliveryFields.cityId || !deliveryFields.cityName ||
+          !/^[0-9]{5}$/.test(deliveryFields.postalCode)) {
+        return {error:"Please select a valid Koombiyo district and city, and enter a 5-digit postal code. No order was placed."};
+      }
       const items=cart.map(i=>({product_id:i.productId,quantity:i.quantity}));
       const orderArgs = {
         p_customer_name:payload.customerName,p_phone:payload.phone,
@@ -1248,11 +1261,11 @@ window.BlakeStore = (function () {
         p_payment_method:payload.paymentMethod,
         p_payment_slip_path:payload.paymentSlipDataUrl || "",
         p_bank_reference:payload.bankReference || "",p_items:items,
-        p_delivery_district_id:String(payload.deliveryDistrictId || ""),
-        p_delivery_district_name:String(payload.deliveryDistrictName || ""),
-        p_delivery_city_id:String(payload.deliveryCityId || ""),
-        p_delivery_city_name:String(payload.deliveryCityName || ""),
-        p_delivery_postal_code:String(payload.deliveryPostalCode || "")
+        p_delivery_district_id:deliveryFields.districtId,
+        p_delivery_district_name:deliveryFields.districtName,
+        p_delivery_city_id:deliveryFields.cityId,
+        p_delivery_city_name:deliveryFields.cityName,
+        p_delivery_postal_code:deliveryFields.postalCode
       };
       const couponCode = String(payload.couponCode || "").trim().toUpperCase();
       orderArgs.p_coupon_code = couponCode;
