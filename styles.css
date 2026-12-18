@@ -815,7 +815,8 @@ th {
 #page-loader.active {
   opacity: 1;
   transform: scale(1);
-  pointer-events: auto;
+  /* The loader is visual only; never intercept mouse/touch clicks. */
+  pointer-events: none !important;
 }
 
 .loader-emblem-wrap {
