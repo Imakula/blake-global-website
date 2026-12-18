@@ -983,6 +983,25 @@ window.BlakeStore = (function () {
     };
   }
 
+  async function attachTrackingEvents(sb, orders) {
+    const orderIds = orders.map(order => order.id).filter(Boolean);
+    if (!orderIds.length) return;
+    const { data, error } = await sb.from("order_tracking_events")
+      .select("id,order_id,provider,provider_event_id,event_status,event_description,event_location,occurred_at,created_at")
+      .in("order_id", orderIds)
+      .order("occurred_at", { ascending: false });
+    if (error) throw error;
+    const eventsByOrder = new Map();
+    (data || []).forEach(event => {
+      if (!eventsByOrder.has(event.order_id)) eventsByOrder.set(event.order_id, []);
+      eventsByOrder.get(event.order_id).push({
+        id:event.id, provider:event.provider || "", eventStatus:event.event_status || "",
+        eventDescription:event.event_description || "", eventLocation:event.event_location || "",
+        occurredAt:event.occurred_at || event.created_at
+      });
+    });
+    orders.forEach(order => { order.trackingEvents = eventsByOrder.get(order.id) || []; });
+  }
   async function syncPublicData(sb, db) {
     const [productsResult, settingsResult] = await Promise.all([
       sb.from("store_products")
@@ -1010,6 +1029,7 @@ window.BlakeStore = (function () {
     if (ticketsResult.error) throw ticketsResult.error;
     if (notificationsResult.error) throw notificationsResult.error;
     db.orders = (ordersResult.data || []).map(mapOrderRow);
+    await attachTrackingEvents(sb, db.orders);
     db.tickets = (ticketsResult.data || []).map(t=>({
       id:t.id,ticketNumber:t.ticket_number,userEmail:t.user_email,subject:t.subject,
       category:t.category,orderNumber:t.order_number || "",priority:t.priority,status:t.status,
@@ -1087,6 +1107,7 @@ window.BlakeStore = (function () {
       if (explicitItems.length) order.items = explicitItems;
       return order;
     });
+    await attachTrackingEvents(sb, db.orders);
     const slipOrders=db.orders.filter(order=>order.paymentSlipDataUrl);
     if(slipOrders.length) {
       const {data,error}=await sb.storage.from("payment-slips")
