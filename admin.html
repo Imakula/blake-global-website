@@ -447,7 +447,7 @@
                 <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:0.3rem">KOOMBIYO DELIVERY LOCATION</div>
                 <div style="font-size:0.8rem;overflow-wrap:anywhere"><strong>${escapeHtml(o.deliveryDistrictName || 'District missing')}</strong> · ${escapeHtml(o.deliveryCityName || 'City missing')}</div>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.2rem">District ID: ${escapeHtml(o.deliveryDistrictId || '—')} · City ID: ${escapeHtml(o.deliveryCityId || '—')} · Postal Code: ${escapeHtml(o.deliveryPostalCode || '—')}</div>
-                ${(!o.deliveryDistrictId || !o.deliveryCityId || !o.deliveryCityName || !/^\\d{5}$/.test(String(o.deliveryPostalCode || ''))) ? '<div style="margin-top:0.45rem;color:#b45309;font-size:0.75rem;font-weight:700">⚠ Missing Koombiyo delivery data — do not approve for shipment.</div>' : '<div style="margin-top:0.45rem;color:#059669;font-size:0.75rem;font-weight:700">✓ Koombiyo delivery details saved</div>'}
+                ${(!o.deliveryDistrictId || !o.deliveryCityId || !o.deliveryCityName || !/^[0-9]{5}$/.test(String(o.deliveryPostalCode || ''))) ? '<div style="margin-top:0.45rem;color:#b45309;font-size:0.75rem;font-weight:700">⚠ Missing Koombiyo delivery data — do not approve for shipment.</div>' : '<div style="margin-top:0.45rem;color:#059669;font-size:0.75rem;font-weight:700">✓ Koombiyo delivery details saved</div>'}
               </div>
 
               <div style="margin-top:0.9rem;padding:0.85rem;border:1px solid var(--border);border-radius:0.9rem">
