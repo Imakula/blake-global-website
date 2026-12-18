@@ -87,13 +87,17 @@ window.BlakeUI = (function () {
       }, remaining);
     };
 
-    if (document.readyState === "complete") {
+    if (document.readyState === "complete" || document.readyState === "interactive") {
       dismissLoader();
     } else {
+      // Release the page as soon as the DOM is interactive. Do not wait for
+      // every image or third-party asset: a slow desktop request must never
+      // leave an invisible full-screen layer blocking clicks.
+      document.addEventListener("DOMContentLoaded", dismissLoader, { once: true });
       window.addEventListener("load", dismissLoader, { once: true });
     }
-    // Never trap visitors behind the loader if a remote asset/CDN hangs.
-    setTimeout(dismissLoader, 10000);
+    // Hard safety fallback for browsers where a lifecycle event is delayed.
+    setTimeout(dismissLoader, 1800);
   }
 
   function navigateWithLoader(href) {
