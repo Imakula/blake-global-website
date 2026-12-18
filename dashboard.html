@@ -32,6 +32,8 @@
       const params = new URLSearchParams(location.search);
       let tab = params.get("tab") || "orders";
 
+      const safeTrackText = value => String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+
       function render() {
         const root = document.getElementById("dashboard-root");
         const user = window.BlakeStore.getUser();
@@ -129,6 +131,16 @@ ${ticketsTab}
                             : ""
                     }
 
+                    ${
+                      (o.trackingEvents || []).length
+                        ? '<div style="margin-top:0.85rem;padding:0.9rem 1rem;border:1px solid var(--border);border-radius:0.9rem"><strong style="font-size:0.85rem">📍 Tracking history</strong><div style="margin-top:0.55rem;display:grid;gap:0.65rem">' +
+                          o.trackingEvents.map(event => '<div style="padding-left:0.7rem;border-left:3px solid #10b981"><div style="font-size:0.8rem;font-weight:800">' + safeTrackText(String(event.eventStatus || "").replaceAll("_"," ")) + '</div>' +
+                            (event.eventDescription ? '<div style="font-size:0.76rem;color:var(--text-muted)">' + safeTrackText(event.eventDescription) + '</div>' : "") +
+                            (event.eventLocation ? '<div style="font-size:0.74rem;color:var(--text-muted)">' + safeTrackText(event.eventLocation) + '</div>' : "") +
+                            '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">' + (event.occurredAt ? new Date(event.occurredAt).toLocaleString() : "") + '</div></div>').join("") +
+                          '</div></div>'
+                        : ""
+                    }
                     <div style="margin-top:0.85rem;display:flex;flex-wrap:wrap;gap:0.5rem">
                       ${o.items.map((it) => `<span class="pill pill-blue">${it.productName} × ${it.quantity}</span>`).join("")}
                     </div>
