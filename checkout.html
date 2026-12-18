@@ -566,16 +566,37 @@
             submitButton.textContent = "Placing order securely...";
           }
 
+          // Read the selected delivery values directly from the live form.
+          // This prevents stale JavaScript state from sending blank/mismatched
+          // Koombiyo IDs after a district/city selection or checkout re-render.
+          const districtField = document.getElementById("c-district");
+          const cityField = document.getElementById("c-city");
+          const postalField = document.getElementById("c-postal");
+          const currentDistrictId = districtField?.value || "";
+          const currentCityId = cityField?.value || "";
+          const currentDistrictName = districtField?.selectedOptions?.[0]?.textContent?.trim() || "";
+          const currentCityName = cityField?.selectedOptions?.[0]?.textContent?.trim() || "";
+          const currentPostalCode = postalField?.value.trim() || "";
+          if (!currentDistrictId || !currentDistrictName || !currentCityId || !currentCityName || !/^[0-9]{5}$/.test(currentPostalCode)) {
+            isSubmittingOrder = false;
+            if (submitButton) {
+              submitButton.disabled = false;
+              submitButton.textContent = originalSubmitLabel;
+            }
+            window.BlakeUI.showToast("Please select a valid Koombiyo district and city, and enter a 5-digit postal code.", "error");
+            return;
+          }
+
           const res = await window.BlakeStore.createOrderAsync({
             customerName: document.getElementById("c-name").value,
             phone: document.getElementById("c-phone").value,
             shippingAddress: document.getElementById("c-addr").value,
-            city: selectedCityName,
-            deliveryDistrictId: selectedDistrictId,
-            deliveryDistrictName: selectedDistrictName,
-            deliveryCityId: selectedCityId,
-            deliveryCityName: selectedCityName,
-            deliveryPostalCode: document.getElementById("c-postal").value.trim(),
+            city: currentCityName,
+            deliveryDistrictId: currentDistrictId,
+            deliveryDistrictName: currentDistrictName,
+            deliveryCityId: currentCityId,
+            deliveryCityName: currentCityName,
+            deliveryPostalCode: currentPostalCode,
             notes: document.getElementById("c-notes").value,
             paymentMethod,
             paymentSlipDataUrl: paymentMethod === "bank_transfer" ? slipDataUrl : "",
