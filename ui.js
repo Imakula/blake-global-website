@@ -173,6 +173,52 @@ window.BlakeUI = (function () {
     // buttons always keep working.
     document.addEventListener("click", async (event) => {
       const target = event.target instanceof Element ? event.target : null;
+
+      // Explicit direct navigation for key customer actions. This bypasses
+      // animated page-transition handlers that can swallow desktop clicks.
+      const directLink = target?.closest("a.blake-direct-navigation");
+      if (directLink) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.location.assign(directLink.href);
+        return;
+      }
+
+      // Notification controls are delegated in capture phase so they remain
+      // functional after the shared header is re-rendered.
+      const notificationClose = target?.closest("#notif-close-btn");
+      if (notificationClose) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        document.getElementById("notif-dropdown")?.classList.add("hidden");
+        return;
+      }
+
+      const notificationButton = target?.closest("#notif-btn");
+      if (notificationButton) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const dropdown = document.getElementById("notif-dropdown");
+        if (!dropdown) return;
+        const opening = dropdown.classList.contains("hidden");
+        dropdown.classList.toggle("hidden", !opening);
+        if (opening && notificationButton.querySelector(".badge-dot")) {
+          window.BlakeStore.markNotificationsReadAsync();
+          notificationButton.classList.remove("notif-btn-unread");
+          notificationButton.querySelector(".badge-dot")?.remove();
+        }
+        return;
+      }
+
+      const markReadButton = target?.closest("#mark-all-read");
+      if (markReadButton) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.BlakeStore.markNotificationsReadAsync();
+        renderHeaderFooter();
+        return;
+      }
+
       const openButton = target?.closest("#open-signin-btn");
       if (openButton) {
         event.preventDefault();
@@ -334,29 +380,6 @@ window.BlakeUI = (function () {
         });
       });
 
-      document.getElementById("notif-close-btn")?.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        document.getElementById("notif-dropdown")?.classList.add("hidden");
-      });
-      document.getElementById("notif-btn")?.addEventListener("click", () => {
-        const dd = document.getElementById("notif-dropdown");
-        if (!dd) return;
-        const opening = dd.classList.contains("hidden");
-        dd.classList.toggle("hidden");
-        if (opening && unread > 0) {
-          // Stop pulsing animation once user opens & sees notifications
-          window.BlakeStore.markNotificationsReadAsync();
-          const btn = document.getElementById("notif-btn");
-          btn?.classList.remove("notif-btn-unread");
-          const dot = btn?.querySelector(".badge-dot");
-          if (dot) dot.remove();
-        }
-      });
-      document.getElementById("mark-all-read")?.addEventListener("click", () => {
-        window.BlakeStore.markNotificationsReadAsync();
-        renderHeaderFooter();
-      });
     }
 
     const footerEl = document.getElementById("site-footer");
