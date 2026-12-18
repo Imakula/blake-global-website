@@ -266,6 +266,8 @@ window.BlakeUI = (function () {
 
     const headerEl = document.getElementById("site-header");
     if (headerEl) {
+      // Remove the previous portal before rebuilding the shared header.
+      document.getElementById("notif-dropdown")?.remove();
       headerEl.className = "site-header";
       headerEl.innerHTML = `
         <div class="container nav-inner">
@@ -354,6 +356,11 @@ window.BlakeUI = (function () {
           </div>
         </div>
       `;
+
+      // Move the notification panel outside the sticky/backdrop-filter header.
+      // This prevents desktop stacking-context clipping and keeps the popup centered.
+      const notificationPopup = headerEl.querySelector("#notif-dropdown");
+      if (notificationPopup) document.body.appendChild(notificationPopup);
 
       document.getElementById("theme-toggle-btn")?.addEventListener("click", toggleTheme);
       const doSignOut = async () => {
