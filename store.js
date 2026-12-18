@@ -1255,7 +1255,7 @@ window.BlakeStore = (function () {
         p_delivery_postal_code:String(payload.deliveryPostalCode || "")
       };
       const couponCode = String(payload.couponCode || "").trim().toUpperCase();
-      if (couponCode) orderArgs.p_coupon_code = couponCode;
+      orderArgs.p_coupon_code = couponCode;
       const {data,error}=await sb.rpc("place_order_with_delivery",orderArgs);
       if(error) throw error;
       const created=Array.isArray(data)?data[0]:data;
