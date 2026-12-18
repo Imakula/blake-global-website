@@ -459,17 +459,20 @@
               ${o.paymentSlipSignedUrl ? (o.paymentSlipSignedUrl.toLowerCase().includes(".pdf") ? `<div style="margin-top:0.75rem"><a href="${o.paymentSlipSignedUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">View Payment Slip (PDF)</a></div>` : `<div style="margin-top:0.75rem"><a href="${o.paymentSlipSignedUrl}" target="_blank" rel="noopener noreferrer"><img src="${o.paymentSlipSignedUrl}" alt="Payment slip" style="max-height:180px;border-radius:0.75rem;border:1px solid var(--border)" /></a></div>`) : (o.paymentSlipDataUrl ? `<p style="font-size:0.75rem;color:var(--text-muted)">Private slip link unavailable. Refresh and try again.</p>` : "")}
               ${o.courierTrackingId ? `<div style="margin-top:0.65rem;font-size:0.8rem;color:#10b981">Courier: <strong>${o.courierName}</strong> • ID: <code>${o.courierTrackingId}</code></div>` : ""}
 
+              <div style="margin-top:0.65rem;padding:0.75rem;border:1px solid var(--border);border-radius:0.8rem;font-size:0.78rem">
+                <strong>Koombiyo submission:</strong> ${escapeHtml(o.koombiyoSubmissionStatus || "not_submitted")}
+                ${o.koombiyoWaybillId ? `<div style="margin-top:0.3rem">Waybill: <code>${escapeHtml(o.koombiyoWaybillId)}</code></div>` : ""}
+                ${o.koombiyoLastError ? `<div style="margin-top:0.3rem;color:#b45309">${escapeHtml(o.koombiyoLastError)}</div>` : ""}
+              </div>
               ${
                 o.status !== "rejected"
                   ? `<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.9rem;align-items:center">
-                      <select class="select ord-courier" data-id="${o.id}" style="max-width:170px">
-                        ${settings.couriers.map((c) => `<option value="${c.name}" ${o.courierName === c.name ? "selected" : ""}>${c.name}</option>`).join("")}
-                      </select>
-                      <input class="input ord-track" data-id="${o.id}" placeholder="Enter Courier Order ID..." value="${o.courierTrackingId || ""}" style="max-width:210px" />
-                      <button type="button" class="btn btn-emerald approve-ord-btn" data-id="${o.id}">✓ Approve &amp; Save ID</button>
+                      ${o.status !== "approved" ? `<button type="button" class="btn btn-emerald approve-ord-btn" data-id="${o.id}">✓ Approve Order</button>` : ""}
+                      ${o.status === "approved" && !o.koombiyoWaybillId && !["submitting","unknown"].includes(o.koombiyoSubmissionStatus) ? `<button type="button" class="btn btn-primary submit-koombiyo-btn" data-id="${o.id}">🚚 Submit to Koombiyo</button>` : ""}
+                      ${o.koombiyoSubmissionStatus === "unknown" ? `<span style="color:#b45309;font-size:0.75rem">Submission outcome unknown. Reconcile with Koombiyo before retrying.</span>` : ""}
                       <button type="button" class="btn btn-danger reject-ord-btn" data-id="${o.id}">✕ Reject</button>
                     </div>`
-                  : `<div style="margin-top:0.5rem;font-size:0.78rem;color:#f43f5e">Rejected: ${o.rejectionReason || ""}</div>`
+                  : `<div style="margin-top:0.5rem;font-size:0.78rem;color:#f43f5e">Rejected: ${escapeHtml(o.rejectionReason || "")}</div>`
               }
             </div>`
             )
@@ -505,28 +508,26 @@
 
           body.querySelectorAll(".approve-ord-btn").forEach((btn) => {
             btn.addEventListener("click", async () => {
+              const result = await window.BlakeStore.updateOrderStatusAsync(btn.dataset.id, { status: "approved" });
+              if (result.error) { window.BlakeUI.showToast(result.error, "error"); return; }
+              window.BlakeUI.showToast("Order approved. Submit it to Koombiyo when ready.");
+              render();
+            });
+          });
+
+          body.querySelectorAll(".submit-koombiyo-btn").forEach((btn) => {
+            btn.addEventListener("click", async () => {
               const id = btn.dataset.id;
-              const orderToApprove = a.orders.find(order => order.id === id);
-              if (!orderToApprove || !orderToApprove.deliveryDistrictId || !orderToApprove.deliveryCityId || !orderToApprove.deliveryCityName || !/^[0-9]{5}$/.test(String(orderToApprove.deliveryPostalCode || ""))) {
-                window.BlakeUI.showToast("This order is missing valid Koombiyo district, city or postal-code details. Do not approve it for delivery; ask the customer to place a corrected order.", "error");
-                return;
+              const order = a.orders.find(item => item.id === id);
+              if (!order || order.status !== "approved") { window.BlakeUI.showToast("Only approved orders can be submitted to Koombiyo.", "error"); return; }
+              if (!order.deliveryDistrictId || !order.deliveryCityId || !order.deliveryCityName || !/^[0-9]{5}$/.test(String(order.deliveryPostalCode || ""))) {
+                window.BlakeUI.showToast("Missing Koombiyo district, city or 5-digit postal code.", "error"); return;
               }
-              const courierName = body.querySelector(`.ord-courier[data-id="${id}"]`).value;
-              const trackingId = body.querySelector(`.ord-track[data-id="${id}"]`).value.trim();
-              if (!trackingId) {
-                window.BlakeUI.showToast("Please enter the Courier Order ID.", "error");
-                return;
-              }
-              const result = await window.BlakeStore.updateOrderStatusAsync(id, {
-                status: "approved",
-                courierName,
-                courierTrackingId: trackingId
-              });
-              if (result.error) {
-                window.BlakeUI.showToast(result.error, "error");
-                return;
-              }
-              window.BlakeUI.showToast("Order approved & Tracking ID sent to user!");
+              if (!confirm("Submit this approved order to Koombiyo? This creates a real courier shipment.")) return;
+              btn.disabled = true; btn.textContent = "Submitting...";
+              const result = await window.BlakeStore.submitKoombiyoOrderAsync(id);
+              if (result.error) { window.BlakeUI.showToast(result.error, "error"); render(); return; }
+              window.BlakeUI.showToast("Koombiyo shipment submitted. Waybill: " + (result.waybillId || "saved"));
               render();
             });
           });
