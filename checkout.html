@@ -22,7 +22,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
-  <script src="store.js?v=20261212-coupons"></script>
+  <script src="store.js?v=20261218-koombiyo-delivery1"></script>
   <script src="ui.js?v=20261212-loader1"></script>
   <script>
     (function () {
@@ -35,6 +35,83 @@
       let priceChanges = [];
       let unavailableCartProducts = [];
       let appliedCoupon = null;
+      let koombiyoDistricts = [];
+      let koombiyoCities = [];
+      let selectedDistrictId = "";
+      let selectedDistrictName = "";
+      let selectedCityId = "";
+      let selectedCityName = "";
+      let deliveryPostalCode = "";
+
+      function setSelectMessage(select, message, disabled = true) {
+        if (!select) return;
+        select.innerHTML = "";
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = message;
+        select.appendChild(option);
+        select.disabled = disabled;
+      }
+
+      async function loadKoombiyoDistricts() {
+        const select = document.getElementById("c-district");
+        const status = document.getElementById("koombiyo-status");
+        if (!select) return;
+        if (koombiyoDistricts.length) return;
+        setSelectMessage(select, "Loading districts...");
+        if (status) status.textContent = "Loading Koombiyo delivery districts...";
+        try {
+          const sb = window.BlakeStore.getSupabaseClient();
+          if (!sb) throw new Error("Secure delivery service is unavailable. Please refresh and try again.");
+          const { data, error } = await sb.functions.invoke("koombiyo-integration", { body: { action: "districts" } });
+          if (error) throw error;
+          if (!data?.success || !Array.isArray(data.districts)) throw new Error(data?.message || "Could not load delivery districts.");
+          koombiyoDistricts = data.districts.slice().sort((a, b) => String(a.district_name).localeCompare(String(b.district_name)));
+          select.innerHTML = '<option value="">Select District</option>' + koombiyoDistricts.map(d =>
+            '<option value="' + String(d.district_id) + '">' +
+            String(d.district_name).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])) +
+            '</option>'
+          ).join("");
+          select.disabled = false;
+          if (selectedDistrictId) select.value = selectedDistrictId;
+          if (status) status.textContent = "Choose your district first, then select your delivery city.";
+        } catch (error) {
+          console.error("Koombiyo district loading failed:", error);
+          setSelectMessage(select, "Districts unavailable — refresh to retry");
+          if (status) status.textContent = error.message || "Could not load Koombiyo districts.";
+        }
+      }
+
+      async function loadKoombiyoCities(districtId) {
+        const select = document.getElementById("c-city");
+        const status = document.getElementById("koombiyo-status");
+        if (!select) return;
+        koombiyoCities = [];
+        selectedCityId = "";
+        selectedCityName = "";
+        setSelectMessage(select, districtId ? "Loading cities..." : "Select district first");
+        if (!districtId) return;
+        if (status) status.textContent = "Loading cities for the selected district...";
+        try {
+          const sb = window.BlakeStore.getSupabaseClient();
+          if (!sb) throw new Error("Secure delivery service is unavailable. Please refresh and try again.");
+          const { data, error } = await sb.functions.invoke("koombiyo-integration", { body: { action: "cities", district_id: districtId } });
+          if (error) throw error;
+          if (!data?.success || !Array.isArray(data.cities)) throw new Error(data?.message || "Could not load cities for this district.");
+          koombiyoCities = data.cities.slice().sort((a, b) => String(a.city_name).localeCompare(String(b.city_name)));
+          select.innerHTML = '<option value="">Select City</option>' + koombiyoCities.map(city =>
+            '<option value="' + String(city.city_id) + '">' +
+            String(city.city_name).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])) +
+            '</option>'
+          ).join("");
+          select.disabled = false;
+          if (status) status.textContent = "Delivery locations loaded from Koombiyo.";
+        } catch (error) {
+          console.error("Koombiyo city loading failed:", error);
+          setSelectMessage(select, "Cities unavailable — select district again");
+          if (status) status.textContent = error.message || "Could not load Koombiyo cities.";
+        }
+      }
 
       function render() {
         const root = document.getElementById("checkout-root");
@@ -108,9 +185,26 @@
                 </div>
                 <div><label style="font-size:0.75rem;font-weight:700">Delivery Address *</label><input id="c-addr" class="input" required placeholder="No, Street, Apartment" value="${user.defaultAddress || ""}" /></div>
                 <div class="grid-2" style="gap:0.75rem">
-                  <div><label style="font-size:0.75rem;font-weight:700">City *</label><input id="c-city" class="input" required placeholder="Colombo / Kandy" /></div>
-                  <div><label style="font-size:0.75rem;font-weight:700">Notes</label><input id="c-notes" class="input" placeholder="Optional delivery notes" /></div>
+                  <div>
+                    <label for="c-district" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:4px">District *</label>
+                    <select id="c-district" class="input" required disabled><option value="">Loading districts...</option></select>
+                  </div>
+                  <div>
+                    <label for="c-city" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:4px">Delivery City *</label>
+                    <select id="c-city" class="input" required disabled><option value="">Select district first</option></select>
+                  </div>
                 </div>
+                <div class="grid-2" style="gap:0.75rem">
+                  <div>
+                    <label for="c-postal" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:4px">Postal Code *</label>
+                    <input id="c-postal" class="input" required inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" placeholder="5-digit postal code" value="${deliveryPostalCode}" />
+                  </div>
+                  <div>
+                    <label for="c-notes" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:4px">Notes</label>
+                    <input id="c-notes" class="input" placeholder="Optional delivery notes" />
+                  </div>
+                </div>
+                <div id="koombiyo-status" role="status" aria-live="polite" style="font-size:0.75rem;color:var(--text-muted)">Loading Koombiyo delivery locations...</div>
               </div>
 
               <div class="glass-panel" style="border-radius:1.5rem;padding:1.5rem;display:flex;flex-direction:column;gap:1rem">
@@ -224,6 +318,48 @@
             </div>
           </form>
         `;
+
+        const districtSelect = document.getElementById("c-district");
+        const citySelect = document.getElementById("c-city");
+        const postalInput = document.getElementById("c-postal");
+        if (districtSelect && koombiyoDistricts.length) {
+          districtSelect.innerHTML = '<option value="">Select District</option>' + koombiyoDistricts.map(d =>
+            '<option value="' + String(d.district_id) + '">' +
+            String(d.district_name).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])) +
+            '</option>'
+          ).join("");
+          districtSelect.disabled = false;
+          districtSelect.value = selectedDistrictId;
+        }
+        if (citySelect) {
+          if (koombiyoCities.length) {
+            citySelect.innerHTML = '<option value="">Select City</option>' + koombiyoCities.map(city =>
+              '<option value="' + String(city.city_id) + '">' +
+              String(city.city_name).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])) +
+              '</option>'
+            ).join("");
+            citySelect.disabled = false;
+            citySelect.value = selectedCityId;
+          } else {
+            setSelectMessage(citySelect, selectedDistrictId ? "Loading cities..." : "Select district first");
+          }
+        }
+        districtSelect?.addEventListener("change", async () => {
+          selectedDistrictId = districtSelect.value;
+          const district = koombiyoDistricts.find(item => String(item.district_id) === selectedDistrictId);
+          selectedDistrictName = district?.district_name || "";
+          await loadKoombiyoCities(selectedDistrictId);
+        });
+        citySelect?.addEventListener("change", () => {
+          selectedCityId = citySelect.value;
+          const city = koombiyoCities.find(item => String(item.city_id) === selectedCityId);
+          selectedCityName = city?.city_name || "";
+        });
+        postalInput?.addEventListener("input", () => {
+          deliveryPostalCode = postalInput.value.replace(/\D/g, "").slice(0, 5);
+          postalInput.value = deliveryPostalCode;
+        });
+        if (!koombiyoDistricts.length) loadKoombiyoDistricts();
 
         const couponInput = document.getElementById("c-coupon");
         const couponApply = document.getElementById("c-apply-coupon");
@@ -344,7 +480,9 @@
             { id: "c-name", label: "Full Name is required" },
             { id: "c-phone", label: "Phone / WhatsApp number is required" },
             { id: "c-addr", label: "Delivery Address is required" },
-            { id: "c-city", label: "City is required" }
+            { id: "c-district", label: "Please select a delivery district" },
+            { id: "c-city", label: "Please select a delivery city" },
+            { id: "c-postal", label: "Please enter a valid 5-digit postal code" }
           ];
 
           let firstInvalid = null;
@@ -359,6 +497,18 @@
                 el.parentElement.appendChild(msg);
                 if (!firstInvalid) firstInvalid = el;
               }
+            }
+          }
+
+          if (!/^[0-9]{5}$/.test(document.getElementById("c-postal")?.value.trim() || "")) {
+            const postalEl = document.getElementById("c-postal");
+            if (postalEl) {
+              postalEl.classList.add("field-invalid");
+              const msg = document.createElement("div");
+              msg.className = "field-error-msg";
+              msg.textContent = "⚠ Postal code must contain exactly 5 digits";
+              postalEl.parentElement.appendChild(msg);
+              if (!firstInvalid) firstInvalid = postalEl;
             }
           }
 
@@ -420,7 +570,12 @@
             customerName: document.getElementById("c-name").value,
             phone: document.getElementById("c-phone").value,
             shippingAddress: document.getElementById("c-addr").value,
-            city: document.getElementById("c-city").value,
+            city: selectedCityName,
+            deliveryDistrictId: selectedDistrictId,
+            deliveryDistrictName: selectedDistrictName,
+            deliveryCityId: selectedCityId,
+            deliveryCityName: selectedCityName,
+            deliveryPostalCode: document.getElementById("c-postal").value.trim(),
             notes: document.getElementById("c-notes").value,
             paymentMethod,
             paymentSlipDataUrl: paymentMethod === "bank_transfer" ? slipDataUrl : "",
