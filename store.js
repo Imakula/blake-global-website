@@ -974,7 +974,7 @@ window.BlakeStore = (function () {
       deliveryPostalCode:o.delivery_postal_code || "", paymentMethod:o.payment_method,
       paymentSlipDataUrl:o.payment_slip_url || "", bankReference:o.bank_reference || "",
       status:o.status, rejectionReason:o.rejection_reason || "", courierName:o.courier_name || "",
-      courierTrackingId:o.courier_tracking_id || "", subtotalAmount:Number(o.subtotal_amount ?? o.total_amount ?? 0), deliveryFee:Number(o.delivery_fee ?? 0), discountAmount:Number(o.discount_amount ?? 0), couponCode:o.coupon_code || "", totalAmount:Number(o.total_amount || 0),
+      courierTrackingId:o.courier_tracking_id || "", koombiyoWaybillId:o.koombiyo_waybill_id || "", koombiyoSubmissionStatus:o.koombiyo_submission_status || "not_submitted", koombiyoLastError:o.koombiyo_last_error || "", subtotalAmount:Number(o.subtotal_amount ?? o.total_amount ?? 0), deliveryFee:Number(o.delivery_fee ?? 0), discountAmount:Number(o.discount_amount ?? 0), couponCode:o.coupon_code || "", totalAmount:Number(o.total_amount || 0),
       items:(o.order_items || []).map(i=>({
         productId:i.product_id, productName:i.product_name, sku:i.sku, quantity:Number(i.quantity),
         unitPrice:Number(i.unit_price), unitCost:Number(i.unit_cost), lineTotal:Number(i.line_total),
@@ -999,7 +999,7 @@ window.BlakeStore = (function () {
   async function syncCustomerData(sb, db, user) {
     const uid = user.id;
     const [ordersResult, ticketsResult, notificationsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,delivery_district_id,delivery_district_name,delivery_city_id,delivery_city_name,delivery_postal_code,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,delivery_district_id,delivery_district_name,delivery_city_id,delivery_city_name,delivery_postal_code,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,koombiyo_waybill_id,koombiyo_submission_status,koombiyo_last_error,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .eq("user_id",uid).order("created_at",{ascending:false}).limit(50),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .eq("user_id",uid).order("updated_at",{ascending:false}).limit(30),
@@ -1036,7 +1036,7 @@ window.BlakeStore = (function () {
   async function syncAdminData(sb, db) {
     // Admin-only datasets are fetched only after a signed-in allowlisted account requests them.
     const [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,delivery_district_id,delivery_district_name,delivery_city_id,delivery_city_name,delivery_postal_code,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,delivery_district_id,delivery_district_name,delivery_city_id,delivery_city_name,delivery_postal_code,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,koombiyo_waybill_id,koombiyo_submission_status,koombiyo_last_error,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .order("created_at",{ascending:false}).limit(100),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .order("updated_at",{ascending:false}).limit(100),
@@ -1305,6 +1305,21 @@ window.BlakeStore = (function () {
     }
   }
 
+  async function submitKoombiyoOrderAsync(orderId) {
+    if (!isAdminLoggedIn()) return { error: "Only an authorized admin can submit Koombiyo shipments." };
+    const sb = getSupabaseClient();
+    if (!sb) return { error: "Supabase connection is unavailable." };
+    try {
+      const { data, error } = await sb.functions.invoke("koombiyo-integration", { body: { action: "submit_order", order_id: orderId } });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || "Koombiyo submission failed.");
+      try { await syncFromSupabase(); } catch (refreshError) { console.warn("Koombiyo submission succeeded but refresh failed:", refreshError); }
+      return { waybillId: data.waybill_id || data.waybillId || "" };
+    } catch (error) {
+      console.error("Koombiyo submission failed:", error);
+      return { error: error.message || "Could not submit this order to Koombiyo." };
+    }
+  }
   async function updateOrderStatusAsync(orderId, patch) {
     const sb=getSupabaseClient();
     if(!sb) return {error:"Secure order management is not configured."};
@@ -1572,6 +1587,7 @@ window.BlakeStore = (function () {
     saveCouponAsync,
     createOrderAsync,
     updateOrderStatusAsync,
+    submitKoombiyoOrderAsync,
     updateProductAsync,
     createTicketAsync,
     replyTicketAsync,
