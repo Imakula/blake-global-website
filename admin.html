@@ -22,7 +22,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
-  <script src="store.js?v=20261212-admin-coupon-management"></script>
+  <script src="store.js?v=20261218-koombiyo-delivery3"></script>
   <script src="ui.js?v=20261212-loader1"></script>
   <script>
     (function () {
@@ -443,6 +443,13 @@
                 </div>
               </div>
 
+              <div style="margin-top:0.65rem;padding:0.75rem;border:1px solid var(--border);border-radius:0.8rem">
+                <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:0.3rem">KOOMBIYO DELIVERY LOCATION</div>
+                <div style="font-size:0.8rem;overflow-wrap:anywhere"><strong>${escapeHtml(o.deliveryDistrictName || 'District missing')}</strong> · ${escapeHtml(o.deliveryCityName || 'City missing')}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.2rem">District ID: ${escapeHtml(o.deliveryDistrictId || '—')} · City ID: ${escapeHtml(o.deliveryCityId || '—')} · Postal Code: ${escapeHtml(o.deliveryPostalCode || '—')}</div>
+                ${(!o.deliveryDistrictId || !o.deliveryCityId || !o.deliveryCityName || !/^\\d{5}$/.test(String(o.deliveryPostalCode || ''))) ? '<div style="margin-top:0.45rem;color:#b45309;font-size:0.75rem;font-weight:700">⚠ Missing Koombiyo delivery data — do not approve for shipment.</div>' : '<div style="margin-top:0.45rem;color:#059669;font-size:0.75rem;font-weight:700">✓ Koombiyo delivery details saved</div>'}
+              </div>
+
               <div style="margin-top:0.9rem;padding:0.85rem;border:1px solid var(--border);border-radius:0.9rem">
                 <strong style="font-size:0.82rem">🛍️ Ordered Products (${o.items?.length || 0})</strong>
                 ${o.items?.length ? `<div style="overflow-x:auto;margin-top:0.55rem"><table style="width:100%;font-size:0.76rem"><thead><tr><th style="text-align:left;padding:0.45rem">Product</th><th style="text-align:left;padding:0.45rem">SKU</th><th style="text-align:right;padding:0.45rem">Qty</th><th style="text-align:right;padding:0.45rem">Unit Price</th><th style="text-align:right;padding:0.45rem">Subtotal</th></tr></thead><tbody>${o.items.map(it => `<tr><td style="padding:0.45rem">${escapeHtml(it.productName)}</td><td style="padding:0.45rem">${escapeHtml(it.sku)}</td><td style="padding:0.45rem;text-align:right"><strong>${Number(it.quantity || 0)}</strong></td><td style="padding:0.45rem;text-align:right">${window.BLAKE_DATA.formatLKR(it.unitPrice)}</td><td style="padding:0.45rem;text-align:right">${window.BLAKE_DATA.formatLKR(it.lineTotal)}</td></tr>`).join("")}</tbody></table></div>` : `<p style="font-size:0.75rem;color:var(--text-muted);margin:0.5rem 0 0">Product details are unavailable for this order.</p>`}
@@ -499,6 +506,11 @@
           body.querySelectorAll(".approve-ord-btn").forEach((btn) => {
             btn.addEventListener("click", async () => {
               const id = btn.dataset.id;
+              const orderToApprove = a.orders.find(order => order.id === id);
+              if (!orderToApprove || !orderToApprove.deliveryDistrictId || !orderToApprove.deliveryCityId || !orderToApprove.deliveryCityName || !/^[0-9]{5}$/.test(String(orderToApprove.deliveryPostalCode || ""))) {
+                window.BlakeUI.showToast("This order is missing valid Koombiyo district, city or postal-code details. Do not approve it for delivery; ask the customer to place a corrected order.", "error");
+                return;
+              }
               const courierName = body.querySelector(`.ord-courier[data-id="${id}"]`).value;
               const trackingId = body.querySelector(`.ord-track[data-id="${id}"]`).value.trim();
               if (!trackingId) {
