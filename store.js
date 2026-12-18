@@ -968,7 +968,10 @@ window.BlakeStore = (function () {
     return {
       id:o.id, orderNumber:o.order_number, userId:o.user_id, userEmail:o.user_email,
       customerName:o.customer_name, phone:o.phone, shippingAddress:o.shipping_address,
-      city:o.city, notes:o.notes || "", paymentMethod:o.payment_method,
+      city:o.city, notes:o.notes || "",
+      deliveryDistrictId:o.delivery_district_id || "", deliveryDistrictName:o.delivery_district_name || "",
+      deliveryCityId:o.delivery_city_id || "", deliveryCityName:o.delivery_city_name || "",
+      deliveryPostalCode:o.delivery_postal_code || "", paymentMethod:o.payment_method,
       paymentSlipDataUrl:o.payment_slip_url || "", bankReference:o.bank_reference || "",
       status:o.status, rejectionReason:o.rejection_reason || "", courierName:o.courier_name || "",
       courierTrackingId:o.courier_tracking_id || "", subtotalAmount:Number(o.subtotal_amount ?? o.total_amount ?? 0), deliveryFee:Number(o.delivery_fee ?? 0), discountAmount:Number(o.discount_amount ?? 0), couponCode:o.coupon_code || "", totalAmount:Number(o.total_amount || 0),
@@ -996,7 +999,7 @@ window.BlakeStore = (function () {
   async function syncCustomerData(sb, db, user) {
     const uid = user.id;
     const [ordersResult, ticketsResult, notificationsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,delivery_district_id,delivery_district_name,delivery_city_id,delivery_city_name,delivery_postal_code,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .eq("user_id",uid).order("created_at",{ascending:false}).limit(50),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .eq("user_id",uid).order("updated_at",{ascending:false}).limit(30),
@@ -1033,7 +1036,7 @@ window.BlakeStore = (function () {
   async function syncAdminData(sb, db) {
     // Admin-only datasets are fetched only after a signed-in allowlisted account requests them.
     const [ordersResult,ticketsResult,notificationsResult,profilesResult,adminProductsResult] = await Promise.all([
-      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
+      sb.from("orders").select("id,order_number,user_id,user_email,customer_name,phone,shipping_address,city,notes,delivery_district_id,delivery_district_name,delivery_city_id,delivery_city_name,delivery_postal_code,payment_method,payment_slip_url,bank_reference,status,rejection_reason,courier_name,courier_tracking_id,total_amount,created_at,order_items(id,product_id,product_name,sku,quantity,unit_price,unit_cost,line_total,line_profit)")
         .order("created_at",{ascending:false}).limit(100),
       sb.from("support_tickets").select("id,ticket_number,user_id,user_email,subject,category,order_number,priority,status,created_at,updated_at,ticket_messages(id,sender_role,sender_email,message,created_at)")
         .order("updated_at",{ascending:false}).limit(100),
@@ -1244,18 +1247,26 @@ window.BlakeStore = (function () {
         p_shipping_address:payload.shippingAddress,p_city:payload.city,p_notes:payload.notes || "",
         p_payment_method:payload.paymentMethod,
         p_payment_slip_path:payload.paymentSlipDataUrl || "",
-        p_bank_reference:payload.bankReference || "",p_items:items
+        p_bank_reference:payload.bankReference || "",p_items:items,
+        p_delivery_district_id:String(payload.deliveryDistrictId || ""),
+        p_delivery_district_name:String(payload.deliveryDistrictName || ""),
+        p_delivery_city_id:String(payload.deliveryCityId || ""),
+        p_delivery_city_name:String(payload.deliveryCityName || ""),
+        p_delivery_postal_code:String(payload.deliveryPostalCode || "")
       };
       const couponCode = String(payload.couponCode || "").trim().toUpperCase();
       if (couponCode) orderArgs.p_coupon_code = couponCode;
-      const {data,error}=await sb.rpc("place_order",orderArgs);
+      const {data,error}=await sb.rpc("place_order_with_delivery",orderArgs);
       if(error) throw error;
       const created=Array.isArray(data)?data[0]:data;
       if(!created?.order_id || !created?.order_number) throw new Error("Order confirmation was not returned by the server.");
       const order={
         id:created.order_id,orderNumber:created.order_number,userEmail:user.email,
         customerName:payload.customerName,phone:payload.phone,shippingAddress:payload.shippingAddress,
-        city:payload.city,notes:payload.notes || "",paymentMethod:payload.paymentMethod,
+        city:payload.city,notes:payload.notes || "",
+        deliveryDistrictId:payload.deliveryDistrictId,deliveryDistrictName:payload.deliveryDistrictName,
+        deliveryCityId:payload.deliveryCityId,deliveryCityName:payload.deliveryCityName,
+        deliveryPostalCode:payload.deliveryPostalCode,paymentMethod:payload.paymentMethod,
         paymentSlipDataUrl:payload.paymentSlipDataUrl || "",bankReference:payload.bankReference || "",
         couponCode:created.coupon_code || "",subtotalAmount:Number(created.subtotal_amount ?? cart.reduce((sum,i)=>sum+i.unitPrice*i.quantity,0)),
         deliveryFee:Number(created.delivery_fee ?? 250),discountAmount:Number(created.discount_amount ?? 0),
