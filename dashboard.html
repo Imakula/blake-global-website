@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Customer Dashboard | Blake Global (PVT) LTD</title>
   <link rel="icon" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css?v=20261218-dashboard-desktop-fix" />
+  <link rel="stylesheet" href="styles.css?v=20261218-notification-center" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 </head>
 <body class="page-loading">
@@ -23,7 +23,7 @@
   <script src="config.js"></script>
   <script src="data.js"></script>
   <script src="store.js?v=20261218-koombiyo-delivery3"></script>
-  <script src="ui.js?v=20261212-loader1"></script>
+  <script src="ui.js?v=20261218-notification-click-fix"></script>
   <script>
     (function () {
       window.BlakeUI.initTheme();
@@ -177,7 +177,7 @@ ${ticketsTab}
                   </div>`;
                 })
                 .join("")
-            : `<div class="glass-panel" style="border-radius:1.5rem;padding:2.5rem;text-align:center"><p>No orders placed yet.</p><a href="/index.html#products" class="btn btn-primary shop-vitablake-link">Shop VitaBlake</a></div>`;
+            : `<div class="glass-panel" style="border-radius:1.5rem;padding:2.5rem;text-align:center"><p>No orders placed yet.</p><a href="/index.html#products" class="btn btn-primary shop-vitablake-link blake-direct-navigation">Shop VitaBlake</a></div>`;
 
           content.querySelectorAll(".track-pkg-btn").forEach((btn) => {
             btn.addEventListener("click", async () => {
