@@ -2273,3 +2273,21 @@ body {
     touch-action: pan-y pinch-zoom;
   }
 }
+
+
+/* Customer dashboard actions: keep both desktop and mobile controls clickable. */
+#dashboard-root #dash-signin,
+#dashboard-root .shop-vitablake-link {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto !important;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#dashboard-root #dash-signin:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
