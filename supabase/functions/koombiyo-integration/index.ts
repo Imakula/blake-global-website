@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
         customer_phone:String(order.phone),customer_address:String(order.shipping_address),
         customer_district_id:String(order.delivery_district_id),customer_city_id:String(order.delivery_city_id),
         customer_city_name:String(order.delivery_city_name),customer_postal_code:String(order.delivery_postal_code),
-        description,cod_amount:codAmount,product_value:productValue,
+        description,cod_amount:String(codAmount),product_value:String(productValue),
         ...(typeof order.notes === "string" && order.notes.trim() ? {special_note:order.notes.trim().slice(0,500)} : {}),
       };
       const validation = validateAddOrder({...shipment,payment_method:order.payment_method});
