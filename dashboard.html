@@ -29,37 +29,6 @@
       window.BlakeUI.initTheme();
       window.BlakeUI.renderHeaderFooter();
 
-      // Handle dashboard actions in the capture phase so desktop navigation,
-      // page-transition handlers, or other delegated listeners cannot swallow them.
-      document.addEventListener("click", async (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        const signInButton = target?.closest("#dash-signin");
-        if (signInButton) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          if (signInButton.disabled) return;
-          const originalText = signInButton.textContent;
-          signInButton.disabled = true;
-          signInButton.textContent = "Connecting to Google...";
-          try {
-            await window.BlakeStore.signInWithSupabaseGoogle();
-          } catch (error) {
-            console.error("Dashboard Google Sign-In failed:", error);
-            window.BlakeUI.showToast("Google Sign-In failed: " + (error?.message || "Please try again."), "error");
-            signInButton.disabled = false;
-            signInButton.textContent = originalText;
-          }
-          return;
-        }
-
-        const shopLink = target?.closest(".shop-vitablake-link");
-        if (shopLink) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          window.location.assign(new URL("/index.html#products", window.location.origin).href);
-        }
-      }, true);
-
       const params = new URLSearchParams(location.search);
       let tab = params.get("tab") || "orders";
 
@@ -75,6 +44,21 @@
               <p style="color:var(--text-muted);font-size:0.88rem">Sign in with Google to view orders, track packages, check notifications &amp; open support tickets.</p>
               <button type="button" id="dash-signin" class="btn btn-primary" style="margin-top:0.75rem">Sign in with Google</button>
             </div>`;
+          const signInButton = root.querySelector("#dash-signin");
+          signInButton?.addEventListener("click", async () => {
+            if (signInButton.disabled) return;
+            const originalText = signInButton.textContent;
+            signInButton.disabled = true;
+            signInButton.textContent = "Connecting to Google...";
+            try {
+              await window.BlakeStore.signInWithSupabaseGoogle();
+            } catch (error) {
+              console.error("Dashboard Google Sign-In failed:", error);
+              window.BlakeUI.showToast("Google Sign-In failed: " + (error?.message || "Please try again."), "error");
+              signInButton.disabled = false;
+              signInButton.textContent = originalText;
+            }
+          });
           return;
         }
 
@@ -177,7 +161,12 @@ ${ticketsTab}
                   </div>`;
                 })
                 .join("")
-            : `<div class="glass-panel" style="border-radius:1.5rem;padding:2.5rem;text-align:center"><p>No orders placed yet.</p><a href="/index.html#products" class="btn btn-primary shop-vitablake-link blake-direct-navigation">Shop VitaBlake</a></div>`;
+            : `<div class="glass-panel" style="border-radius:1.5rem;padding:2.5rem;text-align:center"><p>No orders placed yet.</p><a href="/index.html#products" class="btn btn-primary shop-vitablake-link">Shop VitaBlake</a></div>`;
+          const shopLink = content.querySelector(".shop-vitablake-link");
+          shopLink?.addEventListener("click", (event) => {
+            event.preventDefault();
+            window.location.href = shopLink.href;
+          });
 
           content.querySelectorAll(".track-pkg-btn").forEach((btn) => {
             btn.addEventListener("click", async () => {
