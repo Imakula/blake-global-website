@@ -840,6 +840,14 @@ th {
   }
 }
 
+
+
+/* The loader is decorative only: descendants must not become click targets. */
+#page-loader,
+#page-loader * {
+  pointer-events: none !important;
+}
+
 .loader-logo {
   height: 62px;
   width: auto;
