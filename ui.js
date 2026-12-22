@@ -4,10 +4,10 @@ window.BlakeUI = (function () {
   let pendingAdd = null;
 
   function initTheme() {
-    // Always start each fresh page/app load in Light Mode. A previous manual
-    // Dark Mode choice must not be restored automatically after reload or sign-in.
-    localStorage.setItem("blake_theme_v2", "light");
-    document.documentElement.classList.remove("dark");
+    // Restore the saved choice; new visitors default to Light Mode.
+    let theme = "light";
+    try { theme = localStorage.getItem("blake_theme_v2") || "light"; } catch (_) {}
+    document.documentElement.classList.toggle("dark", theme === "dark");
     ensurePageLoader();
     // Mount customer support independently of header/footer rendering so it
     // appears on every page, including pages without a shared header.
