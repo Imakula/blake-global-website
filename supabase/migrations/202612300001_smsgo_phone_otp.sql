@@ -15,6 +15,19 @@ CREATE TABLE IF NOT EXISTS public.phone_otp_challenges (
 CREATE INDEX IF NOT EXISTS phone_otp_challenges_user_created_idx
   ON public.phone_otp_challenges (user_id, created_at DESC);
 
+-- Keep enforcement disabled until the Edge Function and checkout UI are deployed.
+CREATE TABLE IF NOT EXISTS public.phone_otp_settings (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id = true),
+  enabled boolean NOT NULL DEFAULT false
+);
+INSERT INTO public.phone_otp_settings (id, enabled)
+VALUES (true, false)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.phone_otp_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.phone_otp_settings FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE public.phone_otp_settings TO service_role;
+
 ALTER TABLE public.phone_otp_challenges ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.phone_otp_challenges FROM PUBLIC, anon, authenticated;
 GRANT ALL ON TABLE public.phone_otp_challenges TO service_role;
@@ -29,7 +42,16 @@ DECLARE
   v_phone_verified boolean;
   v_verified_phone text;
   v_order_phone text;
+  v_enforcement_enabled boolean;
 BEGIN
+  SELECT s.enabled INTO v_enforcement_enabled
+  FROM public.phone_otp_settings AS s
+  WHERE s.id = true;
+
+  IF coalesce(v_enforcement_enabled, false) IS NOT TRUE THEN
+    RETURN NEW;
+  END IF;
+
   v_order_phone := regexp_replace(coalesce(NEW.phone, ''), '[^0-9]', '', 'g');
 
   SELECT p.phone_verified, p.verified_phone
