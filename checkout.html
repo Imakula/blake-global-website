@@ -121,6 +121,10 @@
         const root = document.getElementById("checkout-root");
         const user = window.BlakeStore.getUser();
         const cart = window.BlakeStore.getCart();
+        if (phoneValue === null && user?.phoneVerified && user?.verifiedPhone) {
+          verifiedPhone = user.verifiedPhone;
+          otpSentPhone = user.verifiedPhone;
+        }
 
         if (user && window.BlakeStore.isAdminLoggedIn()) {
           root.innerHTML = `
