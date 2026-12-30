@@ -68,26 +68,6 @@ Deno.serve(async (req) => {
       if (!phone) return jsonResponse({ success: false, message: "Enter a valid Sri Lankan mobile number." }, 400);
 
       const now = Date.now();
-      const { count: recentCount, error: recentError } = await adminClient
-        .from("phone_otp_challenges").select("id", { count: "exact", head: true })
-        .eq("user_id", userId).gte("created_at", new Date(now - 60_000).toISOString());
-      if (recentError) {
-        console.error("OTP rate-limit lookup failed:", recentError.message);
-        return jsonResponse({ success: false, message: "Could not check OTP request limits." }, 500);
-      }
-      if ((recentCount ?? 0) >= 1) {
-        return jsonResponse({ success: false, message: "Please wait at least 60 seconds before requesting another OTP." }, 429);
-      }
-      const { count: dailyCount, error: dailyError } = await adminClient
-        .from("phone_otp_challenges").select("id", { count: "exact", head: true })
-        .eq("user_id", userId).gte("created_at", new Date(now - 24 * 60 * 60 * 1000).toISOString());
-      if (dailyError) {
-        console.error("OTP daily-limit lookup failed:", dailyError.message);
-        return jsonResponse({ success: false, message: "Could not check OTP request limits." }, 500);
-      }
-      if ((dailyCount ?? 0) >= 5) {
-        return jsonResponse({ success: false, message: "You have reached the daily OTP limit. Please try again later." }, 429);
-      }
 
       const smsResponse = await fetch(SMSGO_BASE_URL + "/otp/send", {
         method: "POST", headers: smsHeaders,
