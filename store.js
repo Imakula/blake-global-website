@@ -1062,7 +1062,7 @@ window.BlakeStore = (function () {
         .order("updated_at",{ascending:false}).limit(100),
       sb.from("notifications").select("id,user_email,title,message,link,is_read,created_at")
         .order("created_at",{ascending:false}).limit(100),
-      sb.from("profiles").select("id,email,full_name,phone,default_address,registered_at,last_login_at")
+      sb.from("profiles").select("id,email,full_name,phone,phone_verified,verified_phone,default_address,registered_at,last_login_at")
         .order("last_login_at",{ascending:false}).limit(100),
       sb.from("products").select("id,cost_price,stock_incoming,stock_quantity,selling_price")
         .order("sort_order",{ascending:true})
