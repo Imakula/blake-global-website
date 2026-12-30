@@ -13,7 +13,7 @@ function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: corsHeaders });
 }
 function normalizeSriLankanPhone(value: unknown): string {
-  let digits = String(value ?? "").replace(/\\D/g, "");
+  let digits = String(value ?? "").replace(/\D/g, "");
   if (digits.startsWith("0094")) digits = digits.slice(2);
   if (digits.startsWith("0")) digits = "94" + digits.slice(1);
   if (digits.startsWith("7") && digits.length === 9) digits = "94" + digits;
@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
 
     const referenceId = typeof body.referenceId === "string" ? body.referenceId.trim() : "";
     const otp = typeof body.otp === "string" ? body.otp.trim() : "";
-    if (!referenceId || !/^\\d{6}$/.test(otp)) {
+    if (!referenceId || !/^\d{6}$/.test(otp)) {
       return jsonResponse({ success: false, message: "A valid OTP reference and 6-digit code are required." }, 400);
     }
     const { data: challenge, error: challengeError } = await adminClient
