@@ -382,7 +382,7 @@
         const sendOtpButton = document.getElementById("c-send-otp");
         const verifyOtpButton = document.getElementById("c-verify-otp");
         const normalizeSriLankanPhone = (value) => {
-          let digits = String(value || "").replace(/\\D/g, "");
+          let digits = String(value || "").replace(/\D/g, "");
           if (digits.startsWith("0094")) digits = digits.slice(2);
           if (digits.startsWith("0")) digits = "94" + digits.slice(1);
           if (digits.startsWith("7") && digits.length === 9) digits = "94" + digits;
@@ -445,7 +445,7 @@
         });
         verifyOtpButton?.addEventListener("click", async () => {
           const otp = document.getElementById("c-phone-otp")?.value.trim() || "";
-          if (!phoneOtpReferenceId || !/^\\d{6}$/.test(otp)) {
+          if (!phoneOtpReferenceId || !/^\d{6}$/.test(otp)) {
             window.BlakeUI.showToast("Enter the 6-digit OTP sent to your phone.", "error");
             return;
           }
