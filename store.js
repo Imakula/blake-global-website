@@ -24,7 +24,27 @@ window.BlakeStore = (function () {
   function getDb() {
     try {
       const raw = localStorage.getItem(DB_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const db = JSON.parse(raw);
+        // Keep the two published supply labels in sync for existing visitors
+        // whose browser already has an older catalogue saved in localStorage.
+        const currentSupplyLabels = {
+          "vb-002": "2 months supply",
+          "vb-006": "2–3 months supply"
+        };
+        let changed = false;
+        if (Array.isArray(db.products)) {
+          db.products.forEach((product) => {
+            const latestLabel = currentSupplyLabels[product.id];
+            if (latestLabel && product.supplyLength !== latestLabel) {
+              product.supplyLength = latestLabel;
+              changed = true;
+            }
+          });
+        }
+        if (changed) localStorage.setItem(DB_KEY, JSON.stringify(db));
+        return db;
+      }
     } catch {}
     const seeded = seedDb();
     localStorage.setItem(DB_KEY, JSON.stringify(seeded));
