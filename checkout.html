@@ -789,6 +789,23 @@
             console.warn("Order was placed successfully, but customer confirmation SMS failed:", smsError);
           }
 
+          // Admin alert is a separate best-effort notification; it never blocks checkout.
+          try {
+            const adminSmsClient = window.BlakeStore.getSupabaseClient();
+            const { data: adminAuthData, error: adminAuthError } = await adminSmsClient.auth.getSession();
+            if (adminAuthError) throw adminAuthError;
+            const adminAccessToken = adminAuthData?.session?.access_token;
+            if (!adminAccessToken) throw new Error("Login session unavailable for admin order alert.");
+            const { data: adminSmsData, error: adminSmsError } = await adminSmsClient.functions.invoke("smsgo-order-notifications", {
+              headers: { Authorization: "Bearer " + adminAccessToken },
+              body: { action: "admin_new_order_alert", order_id: res.order.id }
+            });
+            if (adminSmsError) throw adminSmsError;
+            if (!adminSmsData?.success) console.warn("Admin new-order SMS was not sent:", adminSmsData?.message || "Unknown SMSGo error");
+          } catch (adminSmsError) {
+            console.warn("Order was placed successfully, but admin new-order SMS failed:", adminSmsError);
+          }
+
           window.BlakeUI.renderHeaderFooter();
           root.innerHTML = `
             <div class="glass-panel" style="max-width:520px;margin:3rem auto;border-radius:1.75rem;padding:2.5rem;text-align:center">
