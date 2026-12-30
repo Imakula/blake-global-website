@@ -419,7 +419,12 @@
           try {
             const sb = window.BlakeStore.getSupabaseClient();
             if (!sb) throw new Error("Secure OTP service is unavailable. Please try again.");
+            const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+            if (sessionError) throw sessionError;
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) throw new Error("Your login session has expired. Please sign in again.");
             const { data, error } = await sb.functions.invoke("smsgo-integration", {
+              headers: { Authorization: "Bearer " + accessToken },
               body: { action: "send_otp", phone }
             });
             if (error) throw error;
@@ -458,7 +463,12 @@
           try {
             const sb = window.BlakeStore.getSupabaseClient();
             if (!sb) throw new Error("Secure OTP service is unavailable. Please try again.");
+            const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+            if (sessionError) throw sessionError;
+            const accessToken = sessionData?.session?.access_token;
+            if (!accessToken) throw new Error("Your login session has expired. Please sign in again.");
             const { data, error } = await sb.functions.invoke("smsgo-integration", {
+              headers: { Authorization: "Bearer " + accessToken },
               body: { action: "verify_otp", referenceId: phoneOtpReferenceId, otp }
             });
             if (error) throw error;
