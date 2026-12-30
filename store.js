@@ -236,7 +236,7 @@ window.BlakeStore = (function () {
     }
 
     const totalAmount = items.reduce((s, i) => s + i.lineTotal, 0);
-    const orderNumber = "BG-2026-" + Math.floor(1000 + Math.random() * 9000);
+    const orderNumber = "BG-2027-" + Math.floor(1000 + Math.random() * 9000);
     const now = new Date().toISOString();
 
     const order = {
@@ -332,7 +332,7 @@ window.BlakeStore = (function () {
     const now = new Date().toISOString();
     const ticket = {
       id: "tkt-" + Date.now(),
-      ticketNumber: "TKT-2026-" + Math.floor(10 + Math.random() * 89),
+      ticketNumber: "TKT-2027-" + Math.floor(10 + Math.random() * 89),
       userEmail: user.email,
       subject,
       category,
