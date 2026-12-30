@@ -190,7 +190,7 @@
                     <input id="c-phone" class="input" required inputmode="tel" autocomplete="tel" placeholder="+94 77 123 4567" value="${phoneValue !== null ? phoneValue : (user.phone || "")}" />
                     <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.55rem;align-items:center">
                       <button type="button" id="c-send-otp" class="btn btn-outline" style="padding:.55rem .85rem">Send OTP</button>
-                      <span id="c-phone-otp-status" role="status" aria-live="polite" style="font-size:.75rem;color:var(--text-muted)">Verify your mobile number before placing the order.</span>
+                      <span id="c-phone-otp-status" role="status" aria-live="polite" style="font-size:.75rem;color:${verifiedPhone ? "#059669" : "var(--text-muted)"}">${verifiedPhone ? "✓ Mobile number verified: " + verifiedPhone : phoneOtpReferenceId ? "OTP sent to " + otpSentPhone + ". Enter the 6-digit code." : "Verify your mobile number before placing the order."}</span>
                     </div>
                     <div id="c-otp-entry" style="display:${phoneOtpReferenceId && !verifiedPhone ? "flex" : "none"};gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
                       <input id="c-phone-otp" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit OTP" style="flex:1;min-width:130px" />
