@@ -192,11 +192,11 @@
                   <div>
                     <label for="c-phone" style="font-size:0.75rem;font-weight:700">Phone / WhatsApp *</label>
                     <input id="c-phone" class="input" required inputmode="tel" autocomplete="tel" placeholder="+94 77 123 4567" value="${phoneValue !== null ? phoneValue : (user.phone || "")}" />
-                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.55rem;align-items:center">
+                    <div style="display:${window.BLAKE_CONFIG.SMS_OTP_ENABLED ? "flex" : "none"};gap:.5rem;flex-wrap:wrap;margin-top:.55rem;align-items:center">
                       <button type="button" id="c-send-otp" class="btn btn-outline" style="padding:.55rem .85rem">Send OTP</button>
                       <span id="c-phone-otp-status" role="status" aria-live="polite" style="font-size:.75rem;color:${verifiedPhone ? "#059669" : "var(--text-muted)"}">${verifiedPhone ? "✓ Mobile number verified: " + verifiedPhone : phoneOtpReferenceId ? "OTP sent to " + otpSentPhone + ". Enter the 6-digit code." : "Verify your mobile number before placing the order."}</span>
                     </div>
-                    <div id="c-otp-entry" style="display:${phoneOtpReferenceId && !verifiedPhone ? "flex" : "none"};gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
+                    <div id="c-otp-entry" style="display:${window.BLAKE_CONFIG.SMS_OTP_ENABLED && phoneOtpReferenceId && !verifiedPhone ? "flex" : "none"};gap:.5rem;flex-wrap:wrap;margin-top:.6rem">
                       <input id="c-phone-otp" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit OTP" style="flex:1;min-width:130px" />
                       <button type="button" id="c-verify-otp" class="btn btn-primary" style="padding:.55rem .85rem">Verify OTP</button>
                     </div>
@@ -652,8 +652,10 @@
             return;
           }
 
-          const phoneForOrder = normalizeSriLankanPhone(document.getElementById("c-phone")?.value);
-          if (!phoneForOrder || verifiedPhone !== phoneForOrder) {
+          const phoneForOrder = window.BLAKE_CONFIG.SMS_OTP_ENABLED
+            ? normalizeSriLankanPhone(document.getElementById("c-phone")?.value)
+            : (document.getElementById("c-phone")?.value || "").trim();
+          if (window.BLAKE_CONFIG.SMS_OTP_ENABLED && (!phoneForOrder || verifiedPhone !== phoneForOrder)) {
             window.BlakeUI.showToast("Please verify the exact mobile number entered before placing your order.", "error");
             document.getElementById("c-phone")?.scrollIntoView({ behavior: "smooth", block: "center" });
             document.getElementById("c-phone")?.focus({ preventScroll: true });
