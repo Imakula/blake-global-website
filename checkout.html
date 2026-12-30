@@ -771,6 +771,24 @@
             window.BlakeUI.showToast(res.error, "error");
             return;
           }
+          // The order RPC has committed successfully. Customer SMS is best-effort:
+          // a notification failure must never turn a placed order into a checkout failure.
+          try {
+            const smsClient = window.BlakeStore.getSupabaseClient();
+            const { data: authData, error: authError } = await smsClient.auth.getSession();
+            if (authError) throw authError;
+            const accessToken = authData?.session?.access_token;
+            if (!accessToken) throw new Error("Login session unavailable for order SMS.");
+            const { data: smsData, error: smsError } = await smsClient.functions.invoke("smsgo-order-notifications", {
+              headers: { Authorization: "Bearer " + accessToken },
+              body: { action: "customer_order_confirmation", order_id: res.order.id }
+            });
+            if (smsError) throw smsError;
+            if (!smsData?.success) console.warn("Customer order SMS was not sent:", smsData?.message || "Unknown SMSGo error");
+          } catch (smsError) {
+            console.warn("Order was placed successfully, but customer confirmation SMS failed:", smsError);
+          }
+
           window.BlakeUI.renderHeaderFooter();
           root.innerHTML = `
             <div class="glass-panel" style="max-width:520px;margin:3rem auto;border-radius:1.75rem;padding:2.5rem;text-align:center">
