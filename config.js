@@ -2,7 +2,7 @@
 // To enable live Supabase Google Sign-In & PostgreSQL, paste your Supabase Project URL & Anon Key below.
 
 window.BLAKE_CONFIG = {
-  SMS_OTP_ENABLED: false, // Enable only after the SMSGo Edge Function and SQL migration are deployed.
+  SMS_OTP_ENABLED: true, // Temporary sandbox test; database enforcement remains disabled.
   SUPABASE_URL: "https://cxsmuwfqwhtudwsdvhcg.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_V1ucsnsSAeJInIZYStolrQ_C1nASoCR",
   ADMIN_EMAILS: [
