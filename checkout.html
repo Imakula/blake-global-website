@@ -442,11 +442,20 @@
             window.BlakeUI.showToast("Verification code sent.");
             document.getElementById("c-phone-otp")?.focus();
           } catch (error) {
+            let errorMessage = error?.message || "OTP could not be sent. Please try again.";
+            try {
+              const response = error?.context;
+              if (response && typeof response.clone === "function") {
+                const details = await response.clone().json();
+                if (details?.message) errorMessage = details.message;
+              }
+            } catch (_) {}
+            console.error("SMSGo send OTP error:", error, errorMessage);
             if (otpStatus) {
-              otpStatus.textContent = error.message || "OTP could not be sent. Please try again.";
+              otpStatus.textContent = errorMessage;
               otpStatus.style.color = "#ef4444";
             }
-            window.BlakeUI.showToast(error.message || "OTP could not be sent.", "error");
+            window.BlakeUI.showToast(errorMessage, "error");
           } finally {
             sendOtpButton.disabled = false;
             sendOtpButton.textContent = "Resend OTP";
@@ -481,11 +490,20 @@
             if (otpEntry) otpEntry.style.display = "none";
             window.BlakeUI.showToast("Mobile number verified successfully.");
           } catch (error) {
+            let errorMessage = error?.message || "OTP verification failed.";
+            try {
+              const response = error?.context;
+              if (response && typeof response.clone === "function") {
+                const details = await response.clone().json();
+                if (details?.message) errorMessage = details.message;
+              }
+            } catch (_) {}
+            console.error("SMSGo verify OTP error:", error, errorMessage);
             if (otpStatus) {
-              otpStatus.textContent = error.message || "OTP verification failed.";
+              otpStatus.textContent = errorMessage;
               otpStatus.style.color = "#ef4444";
             }
-            window.BlakeUI.showToast(error.message || "OTP verification failed.", "error");
+            window.BlakeUI.showToast(errorMessage, "error");
           } finally {
             verifyOtpButton.disabled = false;
             verifyOtpButton.textContent = "Verify OTP";
