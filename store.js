@@ -1041,12 +1041,12 @@ window.BlakeStore = (function () {
       isRead:Boolean(n.is_read),createdAt:n.created_at
     }));
     const {data:profile,error:profileError}=await sb.from("profiles")
-      .select("id,email,full_name,phone,default_address,registered_at,last_login_at")
+      .select("id,email,full_name,phone,phone_verified,verified_phone,default_address,registered_at,last_login_at")
       .eq("id",uid).maybeSingle();
     if (profileError) throw profileError;
     if (profile) {
       const mapped={id:profile.id,email:profile.email,fullName:profile.full_name || profile.email.split("@")[0],
-        phone:profile.phone || "",defaultAddress:profile.default_address || "",
+        phone:profile.phone || "",phoneVerified:Boolean(profile.phone_verified),verifiedPhone:profile.verified_phone || "",defaultAddress:profile.default_address || "",
         registeredAt:profile.registered_at,lastLoginAt:profile.last_login_at};
       db.users=[mapped,...db.users.filter(u=>u.email?.toLowerCase()!==mapped.email.toLowerCase())];
       localStorage.setItem(USER_KEY,JSON.stringify({...getUser(),...mapped}));
@@ -1126,7 +1126,7 @@ window.BlakeStore = (function () {
       isRead:Boolean(n.is_read),createdAt:n.created_at
     }));
     db.users=(profilesResult.data || []).map(u=>({
-      id:u.id,email:u.email,fullName:u.full_name || u.email.split("@")[0],phone:u.phone || "",
+      id:u.id,email:u.email,fullName:u.full_name || u.email.split("@")[0],phone:u.phone || "",phoneVerified:Boolean(u.phone_verified),verifiedPhone:u.verified_phone || "",
       defaultAddress:u.default_address || "",registeredAt:u.registered_at,lastLoginAt:u.last_login_at
     }));
   }
