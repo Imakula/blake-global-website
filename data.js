@@ -64,7 +64,7 @@ window.BLAKE_DATA = {
       fullDesc:
         "The liver performs over 500 vital functions. VitaBlake Pureliver Support combines choline, amino acids, essential B vitamins, zinc, antioxidants, flavonoids, medicinal mushrooms, and botanical plant extracts inside a vegan capsule.",
       packSize: "60 capsules",
-      supplyLength: "1 month supply",
+      supplyLength: "2 months supply",
       usageDirections: "Take 2 capsules per day, 1 with breakfast and 1 with lunch. Not suitable for children under 12.",
       ingredients: [
         "Choline",
@@ -101,7 +101,7 @@ window.BLAKE_DATA = {
       fullDesc:
         "Support heart, brain, and vision health with VitaBlake Omega 3 Fish Oil 3000mg. Each 3-softgel serving delivers 3000mg fish oil yielding 540mg EPA and 360mg DHA, batch-tested free from heavy metals.",
       packSize: "90 softgels",
-      supplyLength: "1 month supply",
+      supplyLength: "2–3 months supply",
       usageDirections: "Take 3 softgels daily or as directed by a healthcare professional.",
       ingredients: [
         "Fish Oil 3000mg per 3 softgel serving",
