@@ -29,7 +29,8 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
-    if (body?.action !== "customer_order_confirmation" || typeof body?.order_id !== "string") {
+    const action = body?.action;
+    if (!["customer_order_confirmation", "admin_new_order_alert"].includes(action) || typeof body?.order_id !== "string") {
       return jsonResponse({ success: false, message: "Invalid notification request" }, 400);
     }
 
@@ -42,8 +43,12 @@ Deno.serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const apiKey = Deno.env.get("SMSGO_API_KEY");
+    const adminPhoneSetting = Deno.env.get("SMSGO_ADMIN_PHONE") || "";
     if (!supabaseUrl || !anonKey || !serviceRoleKey || !apiKey) {
       return jsonResponse({ success: false, message: "Order SMS service configuration is incomplete" }, 500);
+    }
+    if (action === "admin_new_order_alert" && !adminPhoneSetting) {
+      return jsonResponse({ success: false, message: "Admin SMS recipient is not configured" }, 500);
     }
 
     const accessToken = authorization.slice(7).trim();
@@ -68,15 +73,19 @@ Deno.serve(async (req) => {
     }
     if (!order) return jsonResponse({ success: false, message: "Order not found for this customer" }, 404);
 
-    const phone = normalizeSriLankanPhone(order.phone);
-    if (!phone) return jsonResponse({ success: false, message: "The order does not contain a valid Sri Lankan mobile number" }, 400);
+    const phone = action === "customer_order_confirmation"
+      ? normalizeSriLankanPhone(order.phone)
+      : normalizeSriLankanPhone(adminPhoneSetting);
+    if (!phone) return jsonResponse({ success: false, message: action === "customer_order_confirmation"
+      ? "The order does not contain a valid Sri Lankan mobile number"
+      : "SMSGO_ADMIN_PHONE is not a valid Sri Lankan mobile number" }, 400);
 
     // The unique order/type key is an at-most-once guard. Even if the browser
     // retries after a timeout, this order will not generate a duplicate SMS.
     const { data: notification, error: insertError } = await admin.from("order_sms_notifications")
       .insert({
         order_id: order.id,
-        notification_type: "customer_order_confirmation",
+        notification_type: action,
         recipient: phone,
         status: "sending",
       })
@@ -94,7 +103,9 @@ Deno.serve(async (req) => {
     const customerName = String(order.customer_name || "Customer").trim().slice(0, 35);
     const orderNumber = String(order.order_number || "").trim();
     const total = Math.round(Number(order.total_amount || 0)).toLocaleString("en-US");
-    const message = `Hi ${customerName}, your Blake Global order ${orderNumber} is placed. Total: LKR ${total}. We will update you after review. Thank you!`;
+    const message = action === "customer_order_confirmation"
+      ? `Hi ${customerName}, your Blake Global order ${orderNumber} is placed. Total: LKR ${total}. We will update you after review. Thank you!`
+      : `Blake Global: New order received. Order: ${orderNumber}. Customer: ${customerName}. Total: LKR ${total}. Please review in Admin Dashboard.`;
 
     try {
       const smsResponse = await fetch(SMSGO_URL, {
@@ -103,7 +114,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           to: phone,
           message,
-          campaignName: "Blake-Order-Confirmation",
+          campaignName: action === "customer_order_confirmation" ? "Blake-Order-Confirmation" : "Blake-Admin-New-Order",
         }),
         signal: AbortSignal.timeout(15000),
       });
